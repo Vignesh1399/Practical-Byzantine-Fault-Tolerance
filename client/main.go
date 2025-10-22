@@ -340,6 +340,8 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	var nodes []string = []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
 
+	go startServer()
+
 	for set, transactions := range transactionSets {
 		fmt.Printf("Press 'y' to process Set %d, or 'n' to exit: ", set+1)
 		scanner.Scan()

@@ -2,6 +2,6 @@ package main
 
 import pb "pbft/proto"
 
-type PbftClientServer struct {
-	pb.UnimplementedPbftServer
+type ClientServer struct {
+	pb.UnimplementedClientServer
 }
