@@ -54,7 +54,7 @@ func CallPrintLog(nodes []string) {
 		}
 		defer conn.Close()
 
-		client := pb.NewPaxosClient(conn)
+		client := pb.NewPbftClient(conn)
 		resp, err := client.PrintLog(context.Background(), &pb.PrintLogRequest{})
 		if err != nil {
 			//log.Printf("Error calling PrintLog on node %s: %v", node, err)
@@ -73,7 +73,7 @@ func CallPrintStatus(nodes []string, seq int64) {
 		}
 		defer conn.Close()
 
-		client := pb.NewPaxosClient(conn)
+		client := pb.NewPbftClient(conn)
 		resp, err := client.PrintStatus(context.Background(), &pb.PrintStatusRequest{SequenceNumber: seq})
 		if err != nil {
 			//log.Printf("Error calling PrintStatus on node %s: %v", node, err)
@@ -92,7 +92,7 @@ func CallPrintView(nodes []string) {
 		}
 		defer conn.Close()
 
-		client := pb.NewPaxosClient(conn)
+		client := pb.NewPbftClient(conn)
 		resp, err := client.PrintView(context.Background(), &pb.PrintLogRequest{})
 		if err != nil {
 			//log.Printf("Error calling PrintLog on node %s: %v", node, err)
@@ -111,7 +111,7 @@ func CallPrintDB(nodes []string) {
 		}
 		defer conn.Close()
 
-		client := pb.NewPaxosClient(conn)
+		client := pb.NewPbftClient(conn)
 		resp, err := client.PrintDB(context.Background(), &pb.PrintDBRequest{})
 		if err != nil {
 			//log.Printf("Error calling PrintDB on node %s: %v", node, err)
@@ -130,7 +130,7 @@ func CallKillLeader(nodes []string) {
 		}
 		defer conn.Close()
 
-		client := pb.NewPaxosClient(conn)
+		client := pb.NewPbftClient(conn)
 		_, err = client.KillLeader(context.Background(), &pb.KillLeaderRequest{})
 		if err != nil {
 			log.Printf("Error calling KillLeader on node %s: %v", node, err)

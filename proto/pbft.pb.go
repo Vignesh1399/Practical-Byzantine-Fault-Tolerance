@@ -1229,8 +1229,8 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x13PrintStatusResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\"\x13\n" +
 	"\x11KillLeaderRequest\"\x14\n" +
-	"\x12KillLeaderResponse2\xeb\x04\n" +
-	"\x05Paxos\x12)\n" +
+	"\x12KillLeaderResponse2\xea\x04\n" +
+	"\x04Pbft\x12)\n" +
 	"\aRequest\x12\x0e.ClientRequest\x1a\f.ClientReply\"\x00\x12%\n" +
 	"\x06Accept\x12\x0e.AcceptRequest\x1a\t.Accepted\"\x00\x122\n" +
 	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00\x12&\n" +
@@ -1301,30 +1301,30 @@ var file_proto_pbft_proto_depIdxs = []int32{
 	0,  // 13: NewViewRequest.ballot_number:type_name -> BallotNum
 	8,  // 14: NewViewRequest.accept_log:type_name -> AcceptLogEntry
 	5,  // 15: NewViewResponse.accepted_log:type_name -> Accepted
-	2,  // 16: Paxos.Request:input_type -> ClientRequest
-	4,  // 17: Paxos.Accept:input_type -> AcceptRequest
-	6,  // 18: Paxos.Commit:input_type -> CommitRequest
-	7,  // 19: Paxos.Prepare:input_type -> PrepareRequest
-	12, // 20: Paxos.HeartBeat:input_type -> HeartBeatRequest
-	10, // 21: Paxos.NewView:input_type -> NewViewRequest
-	14, // 22: Paxos.KillRessurrect:input_type -> KillRessurrectRequest
-	15, // 23: Paxos.PrintDB:input_type -> PrintDBRequest
-	17, // 24: Paxos.PrintLog:input_type -> PrintLogRequest
-	19, // 25: Paxos.PrintStatus:input_type -> PrintStatusRequest
-	17, // 26: Paxos.PrintView:input_type -> PrintLogRequest
-	21, // 27: Paxos.KillLeader:input_type -> KillLeaderRequest
-	3,  // 28: Paxos.Request:output_type -> ClientReply
-	5,  // 29: Paxos.Accept:output_type -> Accepted
-	23, // 30: Paxos.Commit:output_type -> google.protobuf.Empty
-	9,  // 31: Paxos.Prepare:output_type -> Promise
-	13, // 32: Paxos.HeartBeat:output_type -> HeartBeatResponse
-	11, // 33: Paxos.NewView:output_type -> NewViewResponse
-	23, // 34: Paxos.KillRessurrect:output_type -> google.protobuf.Empty
-	16, // 35: Paxos.PrintDB:output_type -> PrintDBResponse
-	18, // 36: Paxos.PrintLog:output_type -> PrintLogResponse
-	20, // 37: Paxos.PrintStatus:output_type -> PrintStatusResponse
-	18, // 38: Paxos.PrintView:output_type -> PrintLogResponse
-	22, // 39: Paxos.KillLeader:output_type -> KillLeaderResponse
+	2,  // 16: Pbft.Request:input_type -> ClientRequest
+	4,  // 17: Pbft.Accept:input_type -> AcceptRequest
+	6,  // 18: Pbft.Commit:input_type -> CommitRequest
+	7,  // 19: Pbft.Prepare:input_type -> PrepareRequest
+	12, // 20: Pbft.HeartBeat:input_type -> HeartBeatRequest
+	10, // 21: Pbft.NewView:input_type -> NewViewRequest
+	14, // 22: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	15, // 23: Pbft.PrintDB:input_type -> PrintDBRequest
+	17, // 24: Pbft.PrintLog:input_type -> PrintLogRequest
+	19, // 25: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	17, // 26: Pbft.PrintView:input_type -> PrintLogRequest
+	21, // 27: Pbft.KillLeader:input_type -> KillLeaderRequest
+	3,  // 28: Pbft.Request:output_type -> ClientReply
+	5,  // 29: Pbft.Accept:output_type -> Accepted
+	23, // 30: Pbft.Commit:output_type -> google.protobuf.Empty
+	9,  // 31: Pbft.Prepare:output_type -> Promise
+	13, // 32: Pbft.HeartBeat:output_type -> HeartBeatResponse
+	11, // 33: Pbft.NewView:output_type -> NewViewResponse
+	23, // 34: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	16, // 35: Pbft.PrintDB:output_type -> PrintDBResponse
+	18, // 36: Pbft.PrintLog:output_type -> PrintLogResponse
+	20, // 37: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	18, // 38: Pbft.PrintView:output_type -> PrintLogResponse
+	22, // 39: Pbft.KillLeader:output_type -> KillLeaderResponse
 	28, // [28:40] is the sub-list for method output_type
 	16, // [16:28] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name

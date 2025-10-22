@@ -120,7 +120,7 @@ func preProcess(records [][]string) ([]TransactionSet, error) {
 	return transactionSets, nil
 }
 
-func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PaxosClient, toId string, amount int64, timestamp int64) (*proto.ClientReply, error) {
+func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftClient, toId string, amount int64, timestamp int64) (*proto.ClientReply, error) {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
 	request := &proto.ClientRequest{
 		Transaction: &proto.Transaction{
@@ -161,7 +161,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clients map[string]
 						index += 1
 						continue
 					}
-					paxosClient := proto.NewPaxosClient(conn)
+					paxosClient := proto.NewPbftClient(conn)
 					ctx, cancel := context.WithTimeout(context.Background(), client.timeout)
 					_, err = client.SubmitTransaction(ctx, paxosClient, tx.toId, tx.amount, timestamp)
 					conn.Close()
@@ -189,7 +189,7 @@ func configureNodes(nodes map[int]bool) {
 			continue
 		}
 		defer conn.Close()
-		paxosClient := proto.NewPaxosClient(conn)
+		paxosClient := proto.NewPbftClient(conn)
 		ctx := context.Background()
 		if nodes[i] {
 			//log.Printf("Resurrecting node n%d\n", i)
@@ -261,7 +261,7 @@ func examineNodes(nodes []string) {
 				continue
 			}
 			defer conn.Close()
-			paxosClient := proto.NewPaxosClient(conn)
+			paxosClient := proto.NewPbftClient(conn)
 			ctx := context.Background()
 			_, err = paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
 				Alive: true,

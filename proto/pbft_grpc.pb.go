@@ -20,24 +20,24 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Paxos_Request_FullMethodName        = "/Paxos/Request"
-	Paxos_Accept_FullMethodName         = "/Paxos/Accept"
-	Paxos_Commit_FullMethodName         = "/Paxos/Commit"
-	Paxos_Prepare_FullMethodName        = "/Paxos/Prepare"
-	Paxos_HeartBeat_FullMethodName      = "/Paxos/HeartBeat"
-	Paxos_NewView_FullMethodName        = "/Paxos/NewView"
-	Paxos_KillRessurrect_FullMethodName = "/Paxos/KillRessurrect"
-	Paxos_PrintDB_FullMethodName        = "/Paxos/PrintDB"
-	Paxos_PrintLog_FullMethodName       = "/Paxos/PrintLog"
-	Paxos_PrintStatus_FullMethodName    = "/Paxos/PrintStatus"
-	Paxos_PrintView_FullMethodName      = "/Paxos/PrintView"
-	Paxos_KillLeader_FullMethodName     = "/Paxos/KillLeader"
+	Pbft_Request_FullMethodName        = "/Pbft/Request"
+	Pbft_Accept_FullMethodName         = "/Pbft/Accept"
+	Pbft_Commit_FullMethodName         = "/Pbft/Commit"
+	Pbft_Prepare_FullMethodName        = "/Pbft/Prepare"
+	Pbft_HeartBeat_FullMethodName      = "/Pbft/HeartBeat"
+	Pbft_NewView_FullMethodName        = "/Pbft/NewView"
+	Pbft_KillRessurrect_FullMethodName = "/Pbft/KillRessurrect"
+	Pbft_PrintDB_FullMethodName        = "/Pbft/PrintDB"
+	Pbft_PrintLog_FullMethodName       = "/Pbft/PrintLog"
+	Pbft_PrintStatus_FullMethodName    = "/Pbft/PrintStatus"
+	Pbft_PrintView_FullMethodName      = "/Pbft/PrintView"
+	Pbft_KillLeader_FullMethodName     = "/Pbft/KillLeader"
 )
 
-// PaxosClient is the client API for Paxos service.
+// PbftClient is the client API for Pbft service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type PaxosClient interface {
+type PbftClient interface {
 	Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientReply, error)
 	Accept(ctx context.Context, in *AcceptRequest, opts ...grpc.CallOption) (*Accepted, error)
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -52,138 +52,138 @@ type PaxosClient interface {
 	KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error)
 }
 
-type paxosClient struct {
+type pbftClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewPaxosClient(cc grpc.ClientConnInterface) PaxosClient {
-	return &paxosClient{cc}
+func NewPbftClient(cc grpc.ClientConnInterface) PbftClient {
+	return &pbftClient{cc}
 }
 
-func (c *paxosClient) Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientReply, error) {
+func (c *pbftClient) Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClientReply)
-	err := c.cc.Invoke(ctx, Paxos_Request_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_Request_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) Accept(ctx context.Context, in *AcceptRequest, opts ...grpc.CallOption) (*Accepted, error) {
+func (c *pbftClient) Accept(ctx context.Context, in *AcceptRequest, opts ...grpc.CallOption) (*Accepted, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Accepted)
-	err := c.cc.Invoke(ctx, Paxos_Accept_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_Accept_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *pbftClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, Paxos_Commit_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_Commit_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*Promise, error) {
+func (c *pbftClient) Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*Promise, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Promise)
-	err := c.cc.Invoke(ctx, Paxos_Prepare_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_Prepare_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) HeartBeat(ctx context.Context, in *HeartBeatRequest, opts ...grpc.CallOption) (*HeartBeatResponse, error) {
+func (c *pbftClient) HeartBeat(ctx context.Context, in *HeartBeatRequest, opts ...grpc.CallOption) (*HeartBeatResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HeartBeatResponse)
-	err := c.cc.Invoke(ctx, Paxos_HeartBeat_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_HeartBeat_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) NewView(ctx context.Context, in *NewViewRequest, opts ...grpc.CallOption) (*NewViewResponse, error) {
+func (c *pbftClient) NewView(ctx context.Context, in *NewViewRequest, opts ...grpc.CallOption) (*NewViewResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NewViewResponse)
-	err := c.cc.Invoke(ctx, Paxos_NewView_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_NewView_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *pbftClient) KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, Paxos_KillRessurrect_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_KillRessurrect_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error) {
+func (c *pbftClient) PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PrintDBResponse)
-	err := c.cc.Invoke(ctx, Paxos_PrintDB_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_PrintDB_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
+func (c *pbftClient) PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PrintLogResponse)
-	err := c.cc.Invoke(ctx, Paxos_PrintLog_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_PrintLog_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error) {
+func (c *pbftClient) PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PrintStatusResponse)
-	err := c.cc.Invoke(ctx, Paxos_PrintStatus_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_PrintStatus_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
+func (c *pbftClient) PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PrintLogResponse)
-	err := c.cc.Invoke(ctx, Paxos_PrintView_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_PrintView_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paxosClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error) {
+func (c *pbftClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(KillLeaderResponse)
-	err := c.cc.Invoke(ctx, Paxos_KillLeader_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_KillLeader_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// PaxosServer is the server API for Paxos service.
-// All implementations must embed UnimplementedPaxosServer
+// PbftServer is the server API for Pbft service.
+// All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
-type PaxosServer interface {
+type PbftServer interface {
 	Request(context.Context, *ClientRequest) (*ClientReply, error)
 	Accept(context.Context, *AcceptRequest) (*Accepted, error)
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
@@ -196,343 +196,343 @@ type PaxosServer interface {
 	PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error)
 	PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
 	KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error)
-	mustEmbedUnimplementedPaxosServer()
+	mustEmbedUnimplementedPbftServer()
 }
 
-// UnimplementedPaxosServer must be embedded to have
+// UnimplementedPbftServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedPaxosServer struct{}
+type UnimplementedPbftServer struct{}
 
-func (UnimplementedPaxosServer) Request(context.Context, *ClientRequest) (*ClientReply, error) {
+func (UnimplementedPbftServer) Request(context.Context, *ClientRequest) (*ClientReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Request not implemented")
 }
-func (UnimplementedPaxosServer) Accept(context.Context, *AcceptRequest) (*Accepted, error) {
+func (UnimplementedPbftServer) Accept(context.Context, *AcceptRequest) (*Accepted, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Accept not implemented")
 }
-func (UnimplementedPaxosServer) Commit(context.Context, *CommitRequest) (*emptypb.Empty, error) {
+func (UnimplementedPbftServer) Commit(context.Context, *CommitRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Commit not implemented")
 }
-func (UnimplementedPaxosServer) Prepare(context.Context, *PrepareRequest) (*Promise, error) {
+func (UnimplementedPbftServer) Prepare(context.Context, *PrepareRequest) (*Promise, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Prepare not implemented")
 }
-func (UnimplementedPaxosServer) HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error) {
+func (UnimplementedPbftServer) HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method HeartBeat not implemented")
 }
-func (UnimplementedPaxosServer) NewView(context.Context, *NewViewRequest) (*NewViewResponse, error) {
+func (UnimplementedPbftServer) NewView(context.Context, *NewViewRequest) (*NewViewResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method NewView not implemented")
 }
-func (UnimplementedPaxosServer) KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error) {
+func (UnimplementedPbftServer) KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method KillRessurrect not implemented")
 }
-func (UnimplementedPaxosServer) PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error) {
+func (UnimplementedPbftServer) PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
 }
-func (UnimplementedPaxosServer) PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
+func (UnimplementedPbftServer) PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintLog not implemented")
 }
-func (UnimplementedPaxosServer) PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error) {
+func (UnimplementedPbftServer) PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintStatus not implemented")
 }
-func (UnimplementedPaxosServer) PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
+func (UnimplementedPbftServer) PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
 }
-func (UnimplementedPaxosServer) KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error) {
+func (UnimplementedPbftServer) KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method KillLeader not implemented")
 }
-func (UnimplementedPaxosServer) mustEmbedUnimplementedPaxosServer() {}
-func (UnimplementedPaxosServer) testEmbeddedByValue()               {}
+func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
+func (UnimplementedPbftServer) testEmbeddedByValue()              {}
 
-// UnsafePaxosServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to PaxosServer will
+// UnsafePbftServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to PbftServer will
 // result in compilation errors.
-type UnsafePaxosServer interface {
-	mustEmbedUnimplementedPaxosServer()
+type UnsafePbftServer interface {
+	mustEmbedUnimplementedPbftServer()
 }
 
-func RegisterPaxosServer(s grpc.ServiceRegistrar, srv PaxosServer) {
-	// If the following call pancis, it indicates UnimplementedPaxosServer was
+func RegisterPbftServer(s grpc.ServiceRegistrar, srv PbftServer) {
+	// If the following call pancis, it indicates UnimplementedPbftServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&Paxos_ServiceDesc, srv)
+	s.RegisterService(&Pbft_ServiceDesc, srv)
 }
 
-func _Paxos_Request_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_Request_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ClientRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).Request(ctx, in)
+		return srv.(PbftServer).Request(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_Request_FullMethodName,
+		FullMethod: Pbft_Request_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).Request(ctx, req.(*ClientRequest))
+		return srv.(PbftServer).Request(ctx, req.(*ClientRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_Accept_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_Accept_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AcceptRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).Accept(ctx, in)
+		return srv.(PbftServer).Accept(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_Accept_FullMethodName,
+		FullMethod: Pbft_Accept_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).Accept(ctx, req.(*AcceptRequest))
+		return srv.(PbftServer).Accept(ctx, req.(*AcceptRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_Commit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_Commit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CommitRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).Commit(ctx, in)
+		return srv.(PbftServer).Commit(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_Commit_FullMethodName,
+		FullMethod: Pbft_Commit_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).Commit(ctx, req.(*CommitRequest))
+		return srv.(PbftServer).Commit(ctx, req.(*CommitRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_Prepare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_Prepare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PrepareRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).Prepare(ctx, in)
+		return srv.(PbftServer).Prepare(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_Prepare_FullMethodName,
+		FullMethod: Pbft_Prepare_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).Prepare(ctx, req.(*PrepareRequest))
+		return srv.(PbftServer).Prepare(ctx, req.(*PrepareRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_HeartBeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_HeartBeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HeartBeatRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).HeartBeat(ctx, in)
+		return srv.(PbftServer).HeartBeat(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_HeartBeat_FullMethodName,
+		FullMethod: Pbft_HeartBeat_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).HeartBeat(ctx, req.(*HeartBeatRequest))
+		return srv.(PbftServer).HeartBeat(ctx, req.(*HeartBeatRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_NewView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_NewView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NewViewRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).NewView(ctx, in)
+		return srv.(PbftServer).NewView(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_NewView_FullMethodName,
+		FullMethod: Pbft_NewView_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).NewView(ctx, req.(*NewViewRequest))
+		return srv.(PbftServer).NewView(ctx, req.(*NewViewRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_KillRessurrect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_KillRessurrect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(KillRessurrectRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).KillRessurrect(ctx, in)
+		return srv.(PbftServer).KillRessurrect(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_KillRessurrect_FullMethodName,
+		FullMethod: Pbft_KillRessurrect_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).KillRessurrect(ctx, req.(*KillRessurrectRequest))
+		return srv.(PbftServer).KillRessurrect(ctx, req.(*KillRessurrectRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PrintDBRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).PrintDB(ctx, in)
+		return srv.(PbftServer).PrintDB(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_PrintDB_FullMethodName,
+		FullMethod: Pbft_PrintDB_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).PrintDB(ctx, req.(*PrintDBRequest))
+		return srv.(PbftServer).PrintDB(ctx, req.(*PrintDBRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PrintLogRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).PrintLog(ctx, in)
+		return srv.(PbftServer).PrintLog(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_PrintLog_FullMethodName,
+		FullMethod: Pbft_PrintLog_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).PrintLog(ctx, req.(*PrintLogRequest))
+		return srv.(PbftServer).PrintLog(ctx, req.(*PrintLogRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PrintStatusRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).PrintStatus(ctx, in)
+		return srv.(PbftServer).PrintStatus(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_PrintStatus_FullMethodName,
+		FullMethod: Pbft_PrintStatus_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).PrintStatus(ctx, req.(*PrintStatusRequest))
+		return srv.(PbftServer).PrintStatus(ctx, req.(*PrintStatusRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PrintLogRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).PrintView(ctx, in)
+		return srv.(PbftServer).PrintView(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_PrintView_FullMethodName,
+		FullMethod: Pbft_PrintView_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).PrintView(ctx, req.(*PrintLogRequest))
+		return srv.(PbftServer).PrintView(ctx, req.(*PrintLogRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Paxos_KillLeader_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Pbft_KillLeader_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(KillLeaderRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaxosServer).KillLeader(ctx, in)
+		return srv.(PbftServer).KillLeader(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Paxos_KillLeader_FullMethodName,
+		FullMethod: Pbft_KillLeader_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosServer).KillLeader(ctx, req.(*KillLeaderRequest))
+		return srv.(PbftServer).KillLeader(ctx, req.(*KillLeaderRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// Paxos_ServiceDesc is the grpc.ServiceDesc for Paxos service.
+// Pbft_ServiceDesc is the grpc.ServiceDesc for Pbft service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var Paxos_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "Paxos",
-	HandlerType: (*PaxosServer)(nil),
+var Pbft_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "Pbft",
+	HandlerType: (*PbftServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "Request",
-			Handler:    _Paxos_Request_Handler,
+			Handler:    _Pbft_Request_Handler,
 		},
 		{
 			MethodName: "Accept",
-			Handler:    _Paxos_Accept_Handler,
+			Handler:    _Pbft_Accept_Handler,
 		},
 		{
 			MethodName: "Commit",
-			Handler:    _Paxos_Commit_Handler,
+			Handler:    _Pbft_Commit_Handler,
 		},
 		{
 			MethodName: "Prepare",
-			Handler:    _Paxos_Prepare_Handler,
+			Handler:    _Pbft_Prepare_Handler,
 		},
 		{
 			MethodName: "HeartBeat",
-			Handler:    _Paxos_HeartBeat_Handler,
+			Handler:    _Pbft_HeartBeat_Handler,
 		},
 		{
 			MethodName: "NewView",
-			Handler:    _Paxos_NewView_Handler,
+			Handler:    _Pbft_NewView_Handler,
 		},
 		{
 			MethodName: "KillRessurrect",
-			Handler:    _Paxos_KillRessurrect_Handler,
+			Handler:    _Pbft_KillRessurrect_Handler,
 		},
 		{
 			MethodName: "PrintDB",
-			Handler:    _Paxos_PrintDB_Handler,
+			Handler:    _Pbft_PrintDB_Handler,
 		},
 		{
 			MethodName: "PrintLog",
-			Handler:    _Paxos_PrintLog_Handler,
+			Handler:    _Pbft_PrintLog_Handler,
 		},
 		{
 			MethodName: "PrintStatus",
-			Handler:    _Paxos_PrintStatus_Handler,
+			Handler:    _Pbft_PrintStatus_Handler,
 		},
 		{
 			MethodName: "PrintView",
-			Handler:    _Paxos_PrintView_Handler,
+			Handler:    _Pbft_PrintView_Handler,
 		},
 		{
 			MethodName: "KillLeader",
-			Handler:    _Paxos_KillLeader_Handler,
+			Handler:    _Pbft_KillLeader_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

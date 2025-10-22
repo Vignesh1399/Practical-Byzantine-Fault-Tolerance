@@ -109,7 +109,7 @@ message KillLeaderRequest {}
 message KillLeaderResponse {}
 
 
-service Paxos {
+service Pbft {
   rpc Request(ClientRequest) returns (ClientReply) {}
   rpc Accept(AcceptRequest) returns (Accepted) {}
   rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}
