@@ -71,7 +71,7 @@ func parseTransactionString(txString string) (TransactionInfo, error) {
 
 func parseNodesString(nodesString string) map[int]bool {
 	nodes := make(map[int]bool)
-	for i := 1; i < 6; i++ {
+	for i := 1; i < 8; i++ {
 		nodename := fmt.Sprintf("n%d", i)
 		if strings.Contains(nodesString, nodename) {
 			nodes[i] = true
