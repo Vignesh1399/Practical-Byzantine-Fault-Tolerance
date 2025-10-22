@@ -182,7 +182,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clients map[string]
 }
 
 func configureNodes(nodes map[int]bool) {
-	for i := 1; i < 6; i++ {
+	for i := 1; i < 8; i++ {
 		conn, err := utils.Connect(fmt.Sprintf("localhost:5005%d", i))
 		if err != nil {
 			//log.Println("Could not connect to node", i, "error", err)
