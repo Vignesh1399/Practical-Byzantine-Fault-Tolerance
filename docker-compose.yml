@@ -28,3 +28,15 @@ services:
     container_name: redis-6385
     ports:
       - "6385:6379"
+  
+  redis-6386:
+    image: redis:latest
+    container_name: redis-6386
+    ports:
+      - "6386:6379"
+
+  redis-6387:
+    image: redis:latest
+    container_name: redis-6387
+    ports:
+      - "6387:6379"
