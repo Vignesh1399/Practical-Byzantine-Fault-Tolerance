@@ -674,9 +674,11 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x13PrintStatusResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\"\x13\n" +
 	"\x11KillLeaderRequest\"\x14\n" +
-	"\x12KillLeaderResponse2\xb7\x03\n" +
-	"\x04Pbft\x12)\n" +
-	"\aRequest\x12\x0e.ClientRequest\x1a\f.ClientReply\"\x00\x124\n" +
+	"\x12KillLeaderResponse2=\n" +
+	"\x06Client\x123\n" +
+	"\tSendReply\x12\f.ClientReply\x1a\x16.google.protobuf.Empty\"\x002\xc1\x03\n" +
+	"\x04Pbft\x123\n" +
+	"\aRequest\x12\x0e.ClientRequest\x1a\x16.google.protobuf.Empty\"\x00\x124\n" +
 	"\tHeartBeat\x12\x11.HeartBeatRequest\x1a\x12.HeartBeatResponse\"\x00\x12B\n" +
 	"\x0eKillRessurrect\x12\x16.KillRessurrectRequest\x1a\x16.google.protobuf.Empty\"\x00\x12.\n" +
 	"\aPrintDB\x12\x0f.PrintDBRequest\x1a\x10.PrintDBResponse\"\x00\x121\n" +
@@ -718,24 +720,26 @@ var file_proto_pbft_proto_goTypes = []any{
 }
 var file_proto_pbft_proto_depIdxs = []int32{
 	0,  // 0: ClientRequest.transaction:type_name -> Transaction
-	1,  // 1: Pbft.Request:input_type -> ClientRequest
-	3,  // 2: Pbft.HeartBeat:input_type -> HeartBeatRequest
-	5,  // 3: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
-	6,  // 4: Pbft.PrintDB:input_type -> PrintDBRequest
-	8,  // 5: Pbft.PrintLog:input_type -> PrintLogRequest
-	10, // 6: Pbft.PrintStatus:input_type -> PrintStatusRequest
-	8,  // 7: Pbft.PrintView:input_type -> PrintLogRequest
-	12, // 8: Pbft.KillLeader:input_type -> KillLeaderRequest
-	2,  // 9: Pbft.Request:output_type -> ClientReply
-	4,  // 10: Pbft.HeartBeat:output_type -> HeartBeatResponse
-	14, // 11: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
-	7,  // 12: Pbft.PrintDB:output_type -> PrintDBResponse
-	9,  // 13: Pbft.PrintLog:output_type -> PrintLogResponse
-	11, // 14: Pbft.PrintStatus:output_type -> PrintStatusResponse
-	9,  // 15: Pbft.PrintView:output_type -> PrintLogResponse
-	13, // 16: Pbft.KillLeader:output_type -> KillLeaderResponse
-	9,  // [9:17] is the sub-list for method output_type
-	1,  // [1:9] is the sub-list for method input_type
+	2,  // 1: Client.SendReply:input_type -> ClientReply
+	1,  // 2: Pbft.Request:input_type -> ClientRequest
+	3,  // 3: Pbft.HeartBeat:input_type -> HeartBeatRequest
+	5,  // 4: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	6,  // 5: Pbft.PrintDB:input_type -> PrintDBRequest
+	8,  // 6: Pbft.PrintLog:input_type -> PrintLogRequest
+	10, // 7: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	8,  // 8: Pbft.PrintView:input_type -> PrintLogRequest
+	12, // 9: Pbft.KillLeader:input_type -> KillLeaderRequest
+	14, // 10: Client.SendReply:output_type -> google.protobuf.Empty
+	14, // 11: Pbft.Request:output_type -> google.protobuf.Empty
+	4,  // 12: Pbft.HeartBeat:output_type -> HeartBeatResponse
+	14, // 13: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	7,  // 14: Pbft.PrintDB:output_type -> PrintDBResponse
+	9,  // 15: Pbft.PrintLog:output_type -> PrintLogResponse
+	11, // 16: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	9,  // 17: Pbft.PrintView:output_type -> PrintLogResponse
+	13, // 18: Pbft.KillLeader:output_type -> KillLeaderResponse
+	10, // [10:19] is the sub-list for method output_type
+	1,  // [1:10] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
 	1,  // [1:1] is the sub-list for extension extendee
 	0,  // [0:1] is the sub-list for field type_name
@@ -754,7 +758,7 @@ func file_proto_pbft_proto_init() {
 			NumEnums:      0,
 			NumMessages:   14,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_proto_pbft_proto_goTypes,
 		DependencyIndexes: file_proto_pbft_proto_depIdxs,

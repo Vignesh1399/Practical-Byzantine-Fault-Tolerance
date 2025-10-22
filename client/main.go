@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type Client struct {
@@ -120,7 +122,7 @@ func preProcess(records [][]string) ([]TransactionSet, error) {
 	return transactionSets, nil
 }
 
-func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftClient, toId string, amount int64, timestamp int64) (*proto.ClientReply, error) {
+func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftClient, toId string, amount int64, timestamp int64) (*emptypb.Empty, error) {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
 	request := &proto.ClientRequest{
 		Transaction: &proto.Transaction{

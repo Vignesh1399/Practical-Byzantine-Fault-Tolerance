@@ -20,6 +20,108 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	Client_SendReply_FullMethodName = "/Client/SendReply"
+)
+
+// ClientClient is the client API for Client service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type ClientClient interface {
+	SendReply(ctx context.Context, in *ClientReply, opts ...grpc.CallOption) (*emptypb.Empty, error)
+}
+
+type clientClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewClientClient(cc grpc.ClientConnInterface) ClientClient {
+	return &clientClient{cc}
+}
+
+func (c *clientClient) SendReply(ctx context.Context, in *ClientReply, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Client_SendReply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ClientServer is the server API for Client service.
+// All implementations must embed UnimplementedClientServer
+// for forward compatibility.
+type ClientServer interface {
+	SendReply(context.Context, *ClientReply) (*emptypb.Empty, error)
+	mustEmbedUnimplementedClientServer()
+}
+
+// UnimplementedClientServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedClientServer struct{}
+
+func (UnimplementedClientServer) SendReply(context.Context, *ClientReply) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SendReply not implemented")
+}
+func (UnimplementedClientServer) mustEmbedUnimplementedClientServer() {}
+func (UnimplementedClientServer) testEmbeddedByValue()                {}
+
+// UnsafeClientServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ClientServer will
+// result in compilation errors.
+type UnsafeClientServer interface {
+	mustEmbedUnimplementedClientServer()
+}
+
+func RegisterClientServer(s grpc.ServiceRegistrar, srv ClientServer) {
+	// If the following call pancis, it indicates UnimplementedClientServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&Client_ServiceDesc, srv)
+}
+
+func _Client_SendReply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClientReply)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ClientServer).SendReply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Client_SendReply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ClientServer).SendReply(ctx, req.(*ClientReply))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// Client_ServiceDesc is the grpc.ServiceDesc for Client service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var Client_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "Client",
+	HandlerType: (*ClientServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "SendReply",
+			Handler:    _Client_SendReply_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "proto/pbft.proto",
+}
+
+const (
 	Pbft_Request_FullMethodName        = "/Pbft/Request"
 	Pbft_HeartBeat_FullMethodName      = "/Pbft/HeartBeat"
 	Pbft_KillRessurrect_FullMethodName = "/Pbft/KillRessurrect"
@@ -34,7 +136,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type PbftClient interface {
-	Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientReply, error)
+	Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	HeartBeat(ctx context.Context, in *HeartBeatRequest, opts ...grpc.CallOption) (*HeartBeatResponse, error)
 	KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error)
@@ -52,9 +154,9 @@ func NewPbftClient(cc grpc.ClientConnInterface) PbftClient {
 	return &pbftClient{cc}
 }
 
-func (c *pbftClient) Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientReply, error) {
+func (c *pbftClient) Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ClientReply)
+	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, Pbft_Request_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -136,7 +238,7 @@ func (c *pbftClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
 type PbftServer interface {
-	Request(context.Context, *ClientRequest) (*ClientReply, error)
+	Request(context.Context, *ClientRequest) (*emptypb.Empty, error)
 	HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error)
 	KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error)
 	PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error)
@@ -154,7 +256,7 @@ type PbftServer interface {
 // pointer dereference when methods are called.
 type UnimplementedPbftServer struct{}
 
-func (UnimplementedPbftServer) Request(context.Context, *ClientRequest) (*ClientReply, error) {
+func (UnimplementedPbftServer) Request(context.Context, *ClientRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Request not implemented")
 }
 func (UnimplementedPbftServer) HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error) {
