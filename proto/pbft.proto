@@ -3,12 +3,6 @@ import "google/protobuf/empty.proto";
 
 option go_package = "./proto";
 
-// BallotNum composed of a sequence number and the proposer's unique ID.
-message BallotNum {
-  int64 ballot_sequence_number = 1;
-  int64 process_id = 2;
-}
-
 // A transaction for a transfer between two clients.
 message Transaction {
   string from_client_id = 1;
@@ -25,56 +19,10 @@ message ClientRequest {
 
 // The reply sent back to the client after a transaction is processed.
 message ClientReply {
-  BallotNum ballot_number = 1; 
   int64 timestamp = 2;
   string client_id = 3;      
   bool result = 4;
 }
-
-message AcceptRequest {
-  BallotNum ballot_number = 1;
-  int64 sequence_number = 2;
-  ClientRequest message = 3;
-}
-
-message Accepted {
-  BallotNum ballot_number = 1;
-  int64 sequence_number = 2;
-  ClientRequest message = 3;
-  string node_id = 4;
-}
-
-message CommitRequest {
-  BallotNum ballot_number = 1;
-  int64 sequence_number = 2;
-  ClientRequest message = 3;
-}
-
-message PrepareRequest {
-  BallotNum ballot_number = 1;
-}
-
-message AcceptLogEntry {
-    BallotNum accept_num = 1;
-    int64 accept_seq = 2;
-    ClientRequest accept_val = 3;
-}
-
-message Promise {
-  BallotNum ballot_number = 1;
-  repeated AcceptLogEntry accept_log = 2;
-}
-
-message NewViewRequest {
-  BallotNum ballot_number = 1;
-  repeated AcceptLogEntry accept_log = 2;
-}
-
-message NewViewResponse {
-  repeated Accepted accepted_log = 1;
-  string node_id = 2;
-}
-
 
 message HeartBeatRequest {}
 
@@ -111,11 +59,7 @@ message KillLeaderResponse {}
 
 service Pbft {
   rpc Request(ClientRequest) returns (ClientReply) {}
-  rpc Accept(AcceptRequest) returns (Accepted) {}
-  rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}
-  rpc Prepare(PrepareRequest) returns (Promise) {}
   rpc HeartBeat(HeartBeatRequest) returns (HeartBeatResponse) {}
-  rpc NewView(NewViewRequest) returns (NewViewResponse) {}
   rpc KillRessurrect(KillRessurrectRequest) returns (google.protobuf.Empty) {}
   rpc PrintDB(PrintDBRequest) returns (PrintDBResponse) {}
   rpc PrintLog(PrintLogRequest) returns (PrintLogResponse) {}

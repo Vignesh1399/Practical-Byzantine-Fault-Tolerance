@@ -22,59 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// BallotNum composed of a sequence number and the proposer's unique ID.
-type BallotNum struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	BallotSequenceNumber int64                  `protobuf:"varint,1,opt,name=ballot_sequence_number,json=ballotSequenceNumber,proto3" json:"ballot_sequence_number,omitempty"`
-	ProcessId            int64                  `protobuf:"varint,2,opt,name=process_id,json=processId,proto3" json:"process_id,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *BallotNum) Reset() {
-	*x = BallotNum{}
-	mi := &file_proto_pbft_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BallotNum) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BallotNum) ProtoMessage() {}
-
-func (x *BallotNum) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BallotNum.ProtoReflect.Descriptor instead.
-func (*BallotNum) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *BallotNum) GetBallotSequenceNumber() int64 {
-	if x != nil {
-		return x.BallotSequenceNumber
-	}
-	return 0
-}
-
-func (x *BallotNum) GetProcessId() int64 {
-	if x != nil {
-		return x.ProcessId
-	}
-	return 0
-}
-
 // A transaction for a transfer between two clients.
 type Transaction struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -87,7 +34,7 @@ type Transaction struct {
 
 func (x *Transaction) Reset() {
 	*x = Transaction{}
-	mi := &file_proto_pbft_proto_msgTypes[1]
+	mi := &file_proto_pbft_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -99,7 +46,7 @@ func (x *Transaction) String() string {
 func (*Transaction) ProtoMessage() {}
 
 func (x *Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[1]
+	mi := &file_proto_pbft_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -112,7 +59,7 @@ func (x *Transaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transaction.ProtoReflect.Descriptor instead.
 func (*Transaction) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{1}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Transaction) GetFromClientId() string {
@@ -148,7 +95,7 @@ type ClientRequest struct {
 
 func (x *ClientRequest) Reset() {
 	*x = ClientRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[2]
+	mi := &file_proto_pbft_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -160,7 +107,7 @@ func (x *ClientRequest) String() string {
 func (*ClientRequest) ProtoMessage() {}
 
 func (x *ClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[2]
+	mi := &file_proto_pbft_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -173,7 +120,7 @@ func (x *ClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientRequest.ProtoReflect.Descriptor instead.
 func (*ClientRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{2}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ClientRequest) GetTransaction() *Transaction {
@@ -200,7 +147,6 @@ func (x *ClientRequest) GetClientId() string {
 // The reply sent back to the client after a transaction is processed.
 type ClientReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber  *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
 	Timestamp     int64                  `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
 	ClientId      string                 `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	Result        bool                   `protobuf:"varint,4,opt,name=result,proto3" json:"result,omitempty"`
@@ -210,7 +156,7 @@ type ClientReply struct {
 
 func (x *ClientReply) Reset() {
 	*x = ClientReply{}
-	mi := &file_proto_pbft_proto_msgTypes[3]
+	mi := &file_proto_pbft_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +168,7 @@ func (x *ClientReply) String() string {
 func (*ClientReply) ProtoMessage() {}
 
 func (x *ClientReply) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[3]
+	mi := &file_proto_pbft_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,14 +181,7 @@ func (x *ClientReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientReply.ProtoReflect.Descriptor instead.
 func (*ClientReply) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ClientReply) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
+	return file_proto_pbft_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ClientReply) GetTimestamp() int64 {
@@ -266,454 +205,6 @@ func (x *ClientReply) GetResult() bool {
 	return false
 }
 
-type AcceptRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber   *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	SequenceNumber int64                  `protobuf:"varint,2,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
-	Message        *ClientRequest         `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *AcceptRequest) Reset() {
-	*x = AcceptRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcceptRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcceptRequest) ProtoMessage() {}
-
-func (x *AcceptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcceptRequest.ProtoReflect.Descriptor instead.
-func (*AcceptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *AcceptRequest) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-func (x *AcceptRequest) GetSequenceNumber() int64 {
-	if x != nil {
-		return x.SequenceNumber
-	}
-	return 0
-}
-
-func (x *AcceptRequest) GetMessage() *ClientRequest {
-	if x != nil {
-		return x.Message
-	}
-	return nil
-}
-
-type Accepted struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber   *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	SequenceNumber int64                  `protobuf:"varint,2,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
-	Message        *ClientRequest         `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	NodeId         string                 `protobuf:"bytes,4,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *Accepted) Reset() {
-	*x = Accepted{}
-	mi := &file_proto_pbft_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Accepted) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Accepted) ProtoMessage() {}
-
-func (x *Accepted) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Accepted.ProtoReflect.Descriptor instead.
-func (*Accepted) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *Accepted) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-func (x *Accepted) GetSequenceNumber() int64 {
-	if x != nil {
-		return x.SequenceNumber
-	}
-	return 0
-}
-
-func (x *Accepted) GetMessage() *ClientRequest {
-	if x != nil {
-		return x.Message
-	}
-	return nil
-}
-
-func (x *Accepted) GetNodeId() string {
-	if x != nil {
-		return x.NodeId
-	}
-	return ""
-}
-
-type CommitRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber   *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	SequenceNumber int64                  `protobuf:"varint,2,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
-	Message        *ClientRequest         `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *CommitRequest) Reset() {
-	*x = CommitRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CommitRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CommitRequest) ProtoMessage() {}
-
-func (x *CommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CommitRequest.ProtoReflect.Descriptor instead.
-func (*CommitRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *CommitRequest) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-func (x *CommitRequest) GetSequenceNumber() int64 {
-	if x != nil {
-		return x.SequenceNumber
-	}
-	return 0
-}
-
-func (x *CommitRequest) GetMessage() *ClientRequest {
-	if x != nil {
-		return x.Message
-	}
-	return nil
-}
-
-type PrepareRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber  *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PrepareRequest) Reset() {
-	*x = PrepareRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PrepareRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PrepareRequest) ProtoMessage() {}
-
-func (x *PrepareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PrepareRequest.ProtoReflect.Descriptor instead.
-func (*PrepareRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *PrepareRequest) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-type AcceptLogEntry struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AcceptNum     *BallotNum             `protobuf:"bytes,1,opt,name=accept_num,json=acceptNum,proto3" json:"accept_num,omitempty"`
-	AcceptSeq     int64                  `protobuf:"varint,2,opt,name=accept_seq,json=acceptSeq,proto3" json:"accept_seq,omitempty"`
-	AcceptVal     *ClientRequest         `protobuf:"bytes,3,opt,name=accept_val,json=acceptVal,proto3" json:"accept_val,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AcceptLogEntry) Reset() {
-	*x = AcceptLogEntry{}
-	mi := &file_proto_pbft_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcceptLogEntry) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcceptLogEntry) ProtoMessage() {}
-
-func (x *AcceptLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcceptLogEntry.ProtoReflect.Descriptor instead.
-func (*AcceptLogEntry) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *AcceptLogEntry) GetAcceptNum() *BallotNum {
-	if x != nil {
-		return x.AcceptNum
-	}
-	return nil
-}
-
-func (x *AcceptLogEntry) GetAcceptSeq() int64 {
-	if x != nil {
-		return x.AcceptSeq
-	}
-	return 0
-}
-
-func (x *AcceptLogEntry) GetAcceptVal() *ClientRequest {
-	if x != nil {
-		return x.AcceptVal
-	}
-	return nil
-}
-
-type Promise struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber  *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	AcceptLog     []*AcceptLogEntry      `protobuf:"bytes,2,rep,name=accept_log,json=acceptLog,proto3" json:"accept_log,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Promise) Reset() {
-	*x = Promise{}
-	mi := &file_proto_pbft_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Promise) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Promise) ProtoMessage() {}
-
-func (x *Promise) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Promise.ProtoReflect.Descriptor instead.
-func (*Promise) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *Promise) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-func (x *Promise) GetAcceptLog() []*AcceptLogEntry {
-	if x != nil {
-		return x.AcceptLog
-	}
-	return nil
-}
-
-type NewViewRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BallotNumber  *BallotNum             `protobuf:"bytes,1,opt,name=ballot_number,json=ballotNumber,proto3" json:"ballot_number,omitempty"`
-	AcceptLog     []*AcceptLogEntry      `protobuf:"bytes,2,rep,name=accept_log,json=acceptLog,proto3" json:"accept_log,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *NewViewRequest) Reset() {
-	*x = NewViewRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *NewViewRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*NewViewRequest) ProtoMessage() {}
-
-func (x *NewViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use NewViewRequest.ProtoReflect.Descriptor instead.
-func (*NewViewRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *NewViewRequest) GetBallotNumber() *BallotNum {
-	if x != nil {
-		return x.BallotNumber
-	}
-	return nil
-}
-
-func (x *NewViewRequest) GetAcceptLog() []*AcceptLogEntry {
-	if x != nil {
-		return x.AcceptLog
-	}
-	return nil
-}
-
-type NewViewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AcceptedLog   []*Accepted            `protobuf:"bytes,1,rep,name=accepted_log,json=acceptedLog,proto3" json:"accepted_log,omitempty"`
-	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *NewViewResponse) Reset() {
-	*x = NewViewResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *NewViewResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*NewViewResponse) ProtoMessage() {}
-
-func (x *NewViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use NewViewResponse.ProtoReflect.Descriptor instead.
-func (*NewViewResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *NewViewResponse) GetAcceptedLog() []*Accepted {
-	if x != nil {
-		return x.AcceptedLog
-	}
-	return nil
-}
-
-func (x *NewViewResponse) GetNodeId() string {
-	if x != nil {
-		return x.NodeId
-	}
-	return ""
-}
-
 type HeartBeatRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -722,7 +213,7 @@ type HeartBeatRequest struct {
 
 func (x *HeartBeatRequest) Reset() {
 	*x = HeartBeatRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[12]
+	mi := &file_proto_pbft_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +225,7 @@ func (x *HeartBeatRequest) String() string {
 func (*HeartBeatRequest) ProtoMessage() {}
 
 func (x *HeartBeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[12]
+	mi := &file_proto_pbft_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +238,7 @@ func (x *HeartBeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartBeatRequest.ProtoReflect.Descriptor instead.
 func (*HeartBeatRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{12}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{3}
 }
 
 type HeartBeatResponse struct {
@@ -758,7 +249,7 @@ type HeartBeatResponse struct {
 
 func (x *HeartBeatResponse) Reset() {
 	*x = HeartBeatResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[13]
+	mi := &file_proto_pbft_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -770,7 +261,7 @@ func (x *HeartBeatResponse) String() string {
 func (*HeartBeatResponse) ProtoMessage() {}
 
 func (x *HeartBeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[13]
+	mi := &file_proto_pbft_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,7 +274,7 @@ func (x *HeartBeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartBeatResponse.ProtoReflect.Descriptor instead.
 func (*HeartBeatResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{13}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{4}
 }
 
 type KillRessurrectRequest struct {
@@ -795,7 +286,7 @@ type KillRessurrectRequest struct {
 
 func (x *KillRessurrectRequest) Reset() {
 	*x = KillRessurrectRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[14]
+	mi := &file_proto_pbft_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +298,7 @@ func (x *KillRessurrectRequest) String() string {
 func (*KillRessurrectRequest) ProtoMessage() {}
 
 func (x *KillRessurrectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[14]
+	mi := &file_proto_pbft_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +311,7 @@ func (x *KillRessurrectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillRessurrectRequest.ProtoReflect.Descriptor instead.
 func (*KillRessurrectRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{14}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *KillRessurrectRequest) GetAlive() bool {
@@ -838,7 +329,7 @@ type PrintDBRequest struct {
 
 func (x *PrintDBRequest) Reset() {
 	*x = PrintDBRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[15]
+	mi := &file_proto_pbft_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +341,7 @@ func (x *PrintDBRequest) String() string {
 func (*PrintDBRequest) ProtoMessage() {}
 
 func (x *PrintDBRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[15]
+	mi := &file_proto_pbft_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,7 +354,7 @@ func (x *PrintDBRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintDBRequest.ProtoReflect.Descriptor instead.
 func (*PrintDBRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{15}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{6}
 }
 
 type PrintDBResponse struct {
@@ -875,7 +366,7 @@ type PrintDBResponse struct {
 
 func (x *PrintDBResponse) Reset() {
 	*x = PrintDBResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[16]
+	mi := &file_proto_pbft_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +378,7 @@ func (x *PrintDBResponse) String() string {
 func (*PrintDBResponse) ProtoMessage() {}
 
 func (x *PrintDBResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[16]
+	mi := &file_proto_pbft_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +391,7 @@ func (x *PrintDBResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintDBResponse.ProtoReflect.Descriptor instead.
 func (*PrintDBResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{16}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PrintDBResponse) GetDbState() string {
@@ -918,7 +409,7 @@ type PrintLogRequest struct {
 
 func (x *PrintLogRequest) Reset() {
 	*x = PrintLogRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[17]
+	mi := &file_proto_pbft_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +421,7 @@ func (x *PrintLogRequest) String() string {
 func (*PrintLogRequest) ProtoMessage() {}
 
 func (x *PrintLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[17]
+	mi := &file_proto_pbft_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +434,7 @@ func (x *PrintLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintLogRequest.ProtoReflect.Descriptor instead.
 func (*PrintLogRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{17}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{8}
 }
 
 type PrintLogResponse struct {
@@ -955,7 +446,7 @@ type PrintLogResponse struct {
 
 func (x *PrintLogResponse) Reset() {
 	*x = PrintLogResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[18]
+	mi := &file_proto_pbft_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +458,7 @@ func (x *PrintLogResponse) String() string {
 func (*PrintLogResponse) ProtoMessage() {}
 
 func (x *PrintLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[18]
+	mi := &file_proto_pbft_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +471,7 @@ func (x *PrintLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintLogResponse.ProtoReflect.Descriptor instead.
 func (*PrintLogResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{18}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PrintLogResponse) GetLog() string {
@@ -999,7 +490,7 @@ type PrintStatusRequest struct {
 
 func (x *PrintStatusRequest) Reset() {
 	*x = PrintStatusRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[19]
+	mi := &file_proto_pbft_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +502,7 @@ func (x *PrintStatusRequest) String() string {
 func (*PrintStatusRequest) ProtoMessage() {}
 
 func (x *PrintStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[19]
+	mi := &file_proto_pbft_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +515,7 @@ func (x *PrintStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintStatusRequest.ProtoReflect.Descriptor instead.
 func (*PrintStatusRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{19}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PrintStatusRequest) GetSequenceNumber() int64 {
@@ -1043,7 +534,7 @@ type PrintStatusResponse struct {
 
 func (x *PrintStatusResponse) Reset() {
 	*x = PrintStatusResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[20]
+	mi := &file_proto_pbft_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +546,7 @@ func (x *PrintStatusResponse) String() string {
 func (*PrintStatusResponse) ProtoMessage() {}
 
 func (x *PrintStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[20]
+	mi := &file_proto_pbft_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +559,7 @@ func (x *PrintStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintStatusResponse.ProtoReflect.Descriptor instead.
 func (*PrintStatusResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{20}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PrintStatusResponse) GetStatus() string {
@@ -1086,7 +577,7 @@ type KillLeaderRequest struct {
 
 func (x *KillLeaderRequest) Reset() {
 	*x = KillLeaderRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[21]
+	mi := &file_proto_pbft_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +589,7 @@ func (x *KillLeaderRequest) String() string {
 func (*KillLeaderRequest) ProtoMessage() {}
 
 func (x *KillLeaderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[21]
+	mi := &file_proto_pbft_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +602,7 @@ func (x *KillLeaderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillLeaderRequest.ProtoReflect.Descriptor instead.
 func (*KillLeaderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{21}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{12}
 }
 
 type KillLeaderResponse struct {
@@ -1122,7 +613,7 @@ type KillLeaderResponse struct {
 
 func (x *KillLeaderResponse) Reset() {
 	*x = KillLeaderResponse{}
-	mi := &file_proto_pbft_proto_msgTypes[22]
+	mi := &file_proto_pbft_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1134,7 +625,7 @@ func (x *KillLeaderResponse) String() string {
 func (*KillLeaderResponse) ProtoMessage() {}
 
 func (x *KillLeaderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[22]
+	mi := &file_proto_pbft_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1147,18 +638,14 @@ func (x *KillLeaderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillLeaderResponse.ProtoReflect.Descriptor instead.
 func (*KillLeaderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{22}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{13}
 }
 
 var File_proto_pbft_proto protoreflect.FileDescriptor
 
 const file_proto_pbft_proto_rawDesc = "" +
 	"\n" +
-	"\x10proto/pbft.proto\x1a\x1bgoogle/protobuf/empty.proto\"`\n" +
-	"\tBallotNum\x124\n" +
-	"\x16ballot_sequence_number\x18\x01 \x01(\x03R\x14ballotSequenceNumber\x12\x1d\n" +
-	"\n" +
-	"process_id\x18\x02 \x01(\x03R\tprocessId\"m\n" +
+	"\x10proto/pbft.proto\x1a\x1bgoogle/protobuf/empty.proto\"m\n" +
 	"\vTransaction\x12$\n" +
 	"\x0efrom_client_id\x18\x01 \x01(\tR\ffromClientId\x12 \n" +
 	"\fto_client_id\x18\x02 \x01(\tR\n" +
@@ -1167,53 +654,11 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\rClientRequest\x12.\n" +
 	"\vtransaction\x18\x01 \x01(\v2\f.TransactionR\vtransaction\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1b\n" +
-	"\tclient_id\x18\x03 \x01(\tR\bclientId\"\x91\x01\n" +
-	"\vClientReply\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12\x1c\n" +
+	"\tclient_id\x18\x03 \x01(\tR\bclientId\"`\n" +
+	"\vClientReply\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1b\n" +
 	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12\x16\n" +
-	"\x06result\x18\x04 \x01(\bR\x06result\"\x93\x01\n" +
-	"\rAcceptRequest\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12'\n" +
-	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12(\n" +
-	"\amessage\x18\x03 \x01(\v2\x0e.ClientRequestR\amessage\"\xa7\x01\n" +
-	"\bAccepted\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12'\n" +
-	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12(\n" +
-	"\amessage\x18\x03 \x01(\v2\x0e.ClientRequestR\amessage\x12\x17\n" +
-	"\anode_id\x18\x04 \x01(\tR\x06nodeId\"\x93\x01\n" +
-	"\rCommitRequest\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12'\n" +
-	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12(\n" +
-	"\amessage\x18\x03 \x01(\v2\x0e.ClientRequestR\amessage\"A\n" +
-	"\x0ePrepareRequest\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\"\x89\x01\n" +
-	"\x0eAcceptLogEntry\x12)\n" +
-	"\n" +
-	"accept_num\x18\x01 \x01(\v2\n" +
-	".BallotNumR\tacceptNum\x12\x1d\n" +
-	"\n" +
-	"accept_seq\x18\x02 \x01(\x03R\tacceptSeq\x12-\n" +
-	"\n" +
-	"accept_val\x18\x03 \x01(\v2\x0e.ClientRequestR\tacceptVal\"j\n" +
-	"\aPromise\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12.\n" +
-	"\n" +
-	"accept_log\x18\x02 \x03(\v2\x0f.AcceptLogEntryR\tacceptLog\"q\n" +
-	"\x0eNewViewRequest\x12/\n" +
-	"\rballot_number\x18\x01 \x01(\v2\n" +
-	".BallotNumR\fballotNumber\x12.\n" +
-	"\n" +
-	"accept_log\x18\x02 \x03(\v2\x0f.AcceptLogEntryR\tacceptLog\"X\n" +
-	"\x0fNewViewResponse\x12,\n" +
-	"\faccepted_log\x18\x01 \x03(\v2\t.AcceptedR\vacceptedLog\x12\x17\n" +
-	"\anode_id\x18\x02 \x01(\tR\x06nodeId\"\x12\n" +
+	"\x06result\x18\x04 \x01(\bR\x06result\"\x12\n" +
 	"\x10HeartBeatRequest\"\x13\n" +
 	"\x11HeartBeatResponse\"-\n" +
 	"\x15KillRessurrectRequest\x12\x14\n" +
@@ -1229,14 +674,10 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x13PrintStatusResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\"\x13\n" +
 	"\x11KillLeaderRequest\"\x14\n" +
-	"\x12KillLeaderResponse2\xea\x04\n" +
+	"\x12KillLeaderResponse2\xb7\x03\n" +
 	"\x04Pbft\x12)\n" +
-	"\aRequest\x12\x0e.ClientRequest\x1a\f.ClientReply\"\x00\x12%\n" +
-	"\x06Accept\x12\x0e.AcceptRequest\x1a\t.Accepted\"\x00\x122\n" +
-	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00\x12&\n" +
-	"\aPrepare\x12\x0f.PrepareRequest\x1a\b.Promise\"\x00\x124\n" +
-	"\tHeartBeat\x12\x11.HeartBeatRequest\x1a\x12.HeartBeatResponse\"\x00\x12.\n" +
-	"\aNewView\x12\x0f.NewViewRequest\x1a\x10.NewViewResponse\"\x00\x12B\n" +
+	"\aRequest\x12\x0e.ClientRequest\x1a\f.ClientReply\"\x00\x124\n" +
+	"\tHeartBeat\x12\x11.HeartBeatRequest\x1a\x12.HeartBeatResponse\"\x00\x12B\n" +
 	"\x0eKillRessurrect\x12\x16.KillRessurrectRequest\x1a\x16.google.protobuf.Empty\"\x00\x12.\n" +
 	"\aPrintDB\x12\x0f.PrintDBRequest\x1a\x10.PrintDBResponse\"\x00\x121\n" +
 	"\bPrintLog\x12\x10.PrintLogRequest\x1a\x11.PrintLogResponse\"\x00\x12:\n" +
@@ -1257,79 +698,47 @@ func file_proto_pbft_proto_rawDescGZIP() []byte {
 	return file_proto_pbft_proto_rawDescData
 }
 
-var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_proto_pbft_proto_goTypes = []any{
-	(*BallotNum)(nil),             // 0: BallotNum
-	(*Transaction)(nil),           // 1: Transaction
-	(*ClientRequest)(nil),         // 2: ClientRequest
-	(*ClientReply)(nil),           // 3: ClientReply
-	(*AcceptRequest)(nil),         // 4: AcceptRequest
-	(*Accepted)(nil),              // 5: Accepted
-	(*CommitRequest)(nil),         // 6: CommitRequest
-	(*PrepareRequest)(nil),        // 7: PrepareRequest
-	(*AcceptLogEntry)(nil),        // 8: AcceptLogEntry
-	(*Promise)(nil),               // 9: Promise
-	(*NewViewRequest)(nil),        // 10: NewViewRequest
-	(*NewViewResponse)(nil),       // 11: NewViewResponse
-	(*HeartBeatRequest)(nil),      // 12: HeartBeatRequest
-	(*HeartBeatResponse)(nil),     // 13: HeartBeatResponse
-	(*KillRessurrectRequest)(nil), // 14: KillRessurrectRequest
-	(*PrintDBRequest)(nil),        // 15: PrintDBRequest
-	(*PrintDBResponse)(nil),       // 16: PrintDBResponse
-	(*PrintLogRequest)(nil),       // 17: PrintLogRequest
-	(*PrintLogResponse)(nil),      // 18: PrintLogResponse
-	(*PrintStatusRequest)(nil),    // 19: PrintStatusRequest
-	(*PrintStatusResponse)(nil),   // 20: PrintStatusResponse
-	(*KillLeaderRequest)(nil),     // 21: KillLeaderRequest
-	(*KillLeaderResponse)(nil),    // 22: KillLeaderResponse
-	(*emptypb.Empty)(nil),         // 23: google.protobuf.Empty
+	(*Transaction)(nil),           // 0: Transaction
+	(*ClientRequest)(nil),         // 1: ClientRequest
+	(*ClientReply)(nil),           // 2: ClientReply
+	(*HeartBeatRequest)(nil),      // 3: HeartBeatRequest
+	(*HeartBeatResponse)(nil),     // 4: HeartBeatResponse
+	(*KillRessurrectRequest)(nil), // 5: KillRessurrectRequest
+	(*PrintDBRequest)(nil),        // 6: PrintDBRequest
+	(*PrintDBResponse)(nil),       // 7: PrintDBResponse
+	(*PrintLogRequest)(nil),       // 8: PrintLogRequest
+	(*PrintLogResponse)(nil),      // 9: PrintLogResponse
+	(*PrintStatusRequest)(nil),    // 10: PrintStatusRequest
+	(*PrintStatusResponse)(nil),   // 11: PrintStatusResponse
+	(*KillLeaderRequest)(nil),     // 12: KillLeaderRequest
+	(*KillLeaderResponse)(nil),    // 13: KillLeaderResponse
+	(*emptypb.Empty)(nil),         // 14: google.protobuf.Empty
 }
 var file_proto_pbft_proto_depIdxs = []int32{
-	1,  // 0: ClientRequest.transaction:type_name -> Transaction
-	0,  // 1: ClientReply.ballot_number:type_name -> BallotNum
-	0,  // 2: AcceptRequest.ballot_number:type_name -> BallotNum
-	2,  // 3: AcceptRequest.message:type_name -> ClientRequest
-	0,  // 4: Accepted.ballot_number:type_name -> BallotNum
-	2,  // 5: Accepted.message:type_name -> ClientRequest
-	0,  // 6: CommitRequest.ballot_number:type_name -> BallotNum
-	2,  // 7: CommitRequest.message:type_name -> ClientRequest
-	0,  // 8: PrepareRequest.ballot_number:type_name -> BallotNum
-	0,  // 9: AcceptLogEntry.accept_num:type_name -> BallotNum
-	2,  // 10: AcceptLogEntry.accept_val:type_name -> ClientRequest
-	0,  // 11: Promise.ballot_number:type_name -> BallotNum
-	8,  // 12: Promise.accept_log:type_name -> AcceptLogEntry
-	0,  // 13: NewViewRequest.ballot_number:type_name -> BallotNum
-	8,  // 14: NewViewRequest.accept_log:type_name -> AcceptLogEntry
-	5,  // 15: NewViewResponse.accepted_log:type_name -> Accepted
-	2,  // 16: Pbft.Request:input_type -> ClientRequest
-	4,  // 17: Pbft.Accept:input_type -> AcceptRequest
-	6,  // 18: Pbft.Commit:input_type -> CommitRequest
-	7,  // 19: Pbft.Prepare:input_type -> PrepareRequest
-	12, // 20: Pbft.HeartBeat:input_type -> HeartBeatRequest
-	10, // 21: Pbft.NewView:input_type -> NewViewRequest
-	14, // 22: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
-	15, // 23: Pbft.PrintDB:input_type -> PrintDBRequest
-	17, // 24: Pbft.PrintLog:input_type -> PrintLogRequest
-	19, // 25: Pbft.PrintStatus:input_type -> PrintStatusRequest
-	17, // 26: Pbft.PrintView:input_type -> PrintLogRequest
-	21, // 27: Pbft.KillLeader:input_type -> KillLeaderRequest
-	3,  // 28: Pbft.Request:output_type -> ClientReply
-	5,  // 29: Pbft.Accept:output_type -> Accepted
-	23, // 30: Pbft.Commit:output_type -> google.protobuf.Empty
-	9,  // 31: Pbft.Prepare:output_type -> Promise
-	13, // 32: Pbft.HeartBeat:output_type -> HeartBeatResponse
-	11, // 33: Pbft.NewView:output_type -> NewViewResponse
-	23, // 34: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
-	16, // 35: Pbft.PrintDB:output_type -> PrintDBResponse
-	18, // 36: Pbft.PrintLog:output_type -> PrintLogResponse
-	20, // 37: Pbft.PrintStatus:output_type -> PrintStatusResponse
-	18, // 38: Pbft.PrintView:output_type -> PrintLogResponse
-	22, // 39: Pbft.KillLeader:output_type -> KillLeaderResponse
-	28, // [28:40] is the sub-list for method output_type
-	16, // [16:28] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	0,  // 0: ClientRequest.transaction:type_name -> Transaction
+	1,  // 1: Pbft.Request:input_type -> ClientRequest
+	3,  // 2: Pbft.HeartBeat:input_type -> HeartBeatRequest
+	5,  // 3: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	6,  // 4: Pbft.PrintDB:input_type -> PrintDBRequest
+	8,  // 5: Pbft.PrintLog:input_type -> PrintLogRequest
+	10, // 6: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	8,  // 7: Pbft.PrintView:input_type -> PrintLogRequest
+	12, // 8: Pbft.KillLeader:input_type -> KillLeaderRequest
+	2,  // 9: Pbft.Request:output_type -> ClientReply
+	4,  // 10: Pbft.HeartBeat:output_type -> HeartBeatResponse
+	14, // 11: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	7,  // 12: Pbft.PrintDB:output_type -> PrintDBResponse
+	9,  // 13: Pbft.PrintLog:output_type -> PrintLogResponse
+	11, // 14: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	9,  // 15: Pbft.PrintView:output_type -> PrintLogResponse
+	13, // 16: Pbft.KillLeader:output_type -> KillLeaderResponse
+	9,  // [9:17] is the sub-list for method output_type
+	1,  // [1:9] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_proto_pbft_proto_init() }
@@ -1343,7 +752,7 @@ func file_proto_pbft_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_pbft_proto_rawDesc), len(file_proto_pbft_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
