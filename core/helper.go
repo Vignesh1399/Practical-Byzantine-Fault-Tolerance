@@ -39,3 +39,9 @@ func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollecto
 	}
 	return collector
 }
+
+func NewPbftLogEntry(n int64, v int64, req *proto.Request, digest []byte) *PbftLogEntry {
+	return &PbftLogEntry{
+		SequenceNumber: n, State: None, View: v, Digest: digest, Request: req,
+	}
+}

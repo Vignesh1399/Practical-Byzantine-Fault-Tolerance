@@ -41,6 +41,13 @@ message PrepareRequest {
   bytes signature = 5;
 }
 
+message PrepareCertificate {
+  int64 view = 1;
+  int64 sequence_number = 2;
+  bytes digest = 3;
+  repeated PrepareRequest prepare_requests = 4;
+}
+
 message CommitRequest {
   int64 view = 1;
   int64 sequence_number = 2;
@@ -48,6 +55,14 @@ message CommitRequest {
   string replica_id = 4;
   bytes signature = 5;
 }
+
+message CommitCertificate {
+  int64 view = 1;
+  int64 sequence_number = 2;
+  bytes digest = 3;
+  repeated CommitRequest commit_requests = 4;
+}
+
 
 
 

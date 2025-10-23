@@ -68,6 +68,9 @@ type PbftLogEntry struct {
 	View           int64
 	Digest         []byte
 	Request        *proto.Request
+	PrePrepare     *proto.PrePrepareRequest
+	PrepareCert    *proto.PrepareCertificate
+	CommitCert     *proto.CommitCertificate
 }
 
 type VoteCollector struct {

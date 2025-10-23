@@ -386,6 +386,74 @@ func (x *PrepareRequest) GetSignature() []byte {
 	return nil
 }
 
+type PrepareCertificate struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	View            int64                  `protobuf:"varint,1,opt,name=view,proto3" json:"view,omitempty"`
+	SequenceNumber  int64                  `protobuf:"varint,2,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
+	Digest          []byte                 `protobuf:"bytes,3,opt,name=digest,proto3" json:"digest,omitempty"`
+	PrepareRequests []*PrepareRequest      `protobuf:"bytes,4,rep,name=prepare_requests,json=prepareRequests,proto3" json:"prepare_requests,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PrepareCertificate) Reset() {
+	*x = PrepareCertificate{}
+	mi := &file_proto_pbft_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrepareCertificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrepareCertificate) ProtoMessage() {}
+
+func (x *PrepareCertificate) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrepareCertificate.ProtoReflect.Descriptor instead.
+func (*PrepareCertificate) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PrepareCertificate) GetView() int64 {
+	if x != nil {
+		return x.View
+	}
+	return 0
+}
+
+func (x *PrepareCertificate) GetSequenceNumber() int64 {
+	if x != nil {
+		return x.SequenceNumber
+	}
+	return 0
+}
+
+func (x *PrepareCertificate) GetDigest() []byte {
+	if x != nil {
+		return x.Digest
+	}
+	return nil
+}
+
+func (x *PrepareCertificate) GetPrepareRequests() []*PrepareRequest {
+	if x != nil {
+		return x.PrepareRequests
+	}
+	return nil
+}
+
 type CommitRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	View           int64                  `protobuf:"varint,1,opt,name=view,proto3" json:"view,omitempty"`
@@ -399,7 +467,7 @@ type CommitRequest struct {
 
 func (x *CommitRequest) Reset() {
 	*x = CommitRequest{}
-	mi := &file_proto_pbft_proto_msgTypes[5]
+	mi := &file_proto_pbft_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +479,7 @@ func (x *CommitRequest) String() string {
 func (*CommitRequest) ProtoMessage() {}
 
 func (x *CommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_pbft_proto_msgTypes[5]
+	mi := &file_proto_pbft_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +492,7 @@ func (x *CommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitRequest.ProtoReflect.Descriptor instead.
 func (*CommitRequest) Descriptor() ([]byte, []int) {
-	return file_proto_pbft_proto_rawDescGZIP(), []int{5}
+	return file_proto_pbft_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CommitRequest) GetView() int64 {
@@ -458,6 +526,74 @@ func (x *CommitRequest) GetReplicaId() string {
 func (x *CommitRequest) GetSignature() []byte {
 	if x != nil {
 		return x.Signature
+	}
+	return nil
+}
+
+type CommitCertificate struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	View           int64                  `protobuf:"varint,1,opt,name=view,proto3" json:"view,omitempty"`
+	SequenceNumber int64                  `protobuf:"varint,2,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
+	Digest         []byte                 `protobuf:"bytes,3,opt,name=digest,proto3" json:"digest,omitempty"`
+	CommitRequests []*CommitRequest       `protobuf:"bytes,4,rep,name=commit_requests,json=commitRequests,proto3" json:"commit_requests,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CommitCertificate) Reset() {
+	*x = CommitCertificate{}
+	mi := &file_proto_pbft_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommitCertificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommitCertificate) ProtoMessage() {}
+
+func (x *CommitCertificate) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommitCertificate.ProtoReflect.Descriptor instead.
+func (*CommitCertificate) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CommitCertificate) GetView() int64 {
+	if x != nil {
+		return x.View
+	}
+	return 0
+}
+
+func (x *CommitCertificate) GetSequenceNumber() int64 {
+	if x != nil {
+		return x.SequenceNumber
+	}
+	return 0
+}
+
+func (x *CommitCertificate) GetDigest() []byte {
+	if x != nil {
+		return x.Digest
+	}
+	return nil
+}
+
+func (x *CommitCertificate) GetCommitRequests() []*CommitRequest {
+	if x != nil {
+		return x.CommitRequests
 	}
 	return nil
 }
@@ -497,14 +633,24 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x06digest\x18\x03 \x01(\fR\x06digest\x12\x1d\n" +
 	"\n" +
 	"replica_id\x18\x04 \x01(\tR\treplicaId\x12\x1c\n" +
-	"\tsignature\x18\x05 \x01(\fR\tsignature\"\xa1\x01\n" +
+	"\tsignature\x18\x05 \x01(\fR\tsignature\"\xa5\x01\n" +
+	"\x12PrepareCertificate\x12\x12\n" +
+	"\x04view\x18\x01 \x01(\x03R\x04view\x12'\n" +
+	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12\x16\n" +
+	"\x06digest\x18\x03 \x01(\fR\x06digest\x12:\n" +
+	"\x10prepare_requests\x18\x04 \x03(\v2\x0f.PrepareRequestR\x0fprepareRequests\"\xa1\x01\n" +
 	"\rCommitRequest\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\x03R\x04view\x12'\n" +
 	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12\x16\n" +
 	"\x06digest\x18\x03 \x01(\fR\x06digest\x12\x1d\n" +
 	"\n" +
 	"replica_id\x18\x04 \x01(\tR\treplicaId\x12\x1c\n" +
-	"\tsignature\x18\x05 \x01(\fR\tsignature2A\n" +
+	"\tsignature\x18\x05 \x01(\fR\tsignature\"\xa1\x01\n" +
+	"\x11CommitCertificate\x12\x12\n" +
+	"\x04view\x18\x01 \x01(\x03R\x04view\x12'\n" +
+	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12\x16\n" +
+	"\x06digest\x18\x03 \x01(\fR\x06digest\x127\n" +
+	"\x0fcommit_requests\x18\x04 \x03(\v2\x0e.CommitRequestR\x0ecommitRequests2A\n" +
 	"\x0eClientListener\x12/\n" +
 	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xe1\x01\n" +
 	"\x04Pbft\x123\n" +
@@ -526,34 +672,38 @@ func file_proto_pbft_proto_rawDescGZIP() []byte {
 	return file_proto_pbft_proto_rawDescData
 }
 
-var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_proto_pbft_proto_goTypes = []any{
-	(*Transaction)(nil),       // 0: Transaction
-	(*Request)(nil),           // 1: Request
-	(*Reply)(nil),             // 2: Reply
-	(*PrePrepareRequest)(nil), // 3: PrePrepareRequest
-	(*PrepareRequest)(nil),    // 4: PrepareRequest
-	(*CommitRequest)(nil),     // 5: CommitRequest
-	(*emptypb.Empty)(nil),     // 6: google.protobuf.Empty
+	(*Transaction)(nil),        // 0: Transaction
+	(*Request)(nil),            // 1: Request
+	(*Reply)(nil),              // 2: Reply
+	(*PrePrepareRequest)(nil),  // 3: PrePrepareRequest
+	(*PrepareRequest)(nil),     // 4: PrepareRequest
+	(*PrepareCertificate)(nil), // 5: PrepareCertificate
+	(*CommitRequest)(nil),      // 6: CommitRequest
+	(*CommitCertificate)(nil),  // 7: CommitCertificate
+	(*emptypb.Empty)(nil),      // 8: google.protobuf.Empty
 }
 var file_proto_pbft_proto_depIdxs = []int32{
 	0, // 0: Request.transaction:type_name -> Transaction
 	1, // 1: PrePrepareRequest.request:type_name -> Request
-	2, // 2: ClientListener.ClientReply:input_type -> Reply
-	1, // 3: Pbft.ClientRequest:input_type -> Request
-	3, // 4: Pbft.PrePrepare:input_type -> PrePrepareRequest
-	4, // 5: Pbft.Prepare:input_type -> PrepareRequest
-	5, // 6: Pbft.Commit:input_type -> CommitRequest
-	6, // 7: ClientListener.ClientReply:output_type -> google.protobuf.Empty
-	6, // 8: Pbft.ClientRequest:output_type -> google.protobuf.Empty
-	6, // 9: Pbft.PrePrepare:output_type -> google.protobuf.Empty
-	6, // 10: Pbft.Prepare:output_type -> google.protobuf.Empty
-	6, // 11: Pbft.Commit:output_type -> google.protobuf.Empty
-	7, // [7:12] is the sub-list for method output_type
-	2, // [2:7] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 2: PrepareCertificate.prepare_requests:type_name -> PrepareRequest
+	6, // 3: CommitCertificate.commit_requests:type_name -> CommitRequest
+	2, // 4: ClientListener.ClientReply:input_type -> Reply
+	1, // 5: Pbft.ClientRequest:input_type -> Request
+	3, // 6: Pbft.PrePrepare:input_type -> PrePrepareRequest
+	4, // 7: Pbft.Prepare:input_type -> PrepareRequest
+	6, // 8: Pbft.Commit:input_type -> CommitRequest
+	8, // 9: ClientListener.ClientReply:output_type -> google.protobuf.Empty
+	8, // 10: Pbft.ClientRequest:output_type -> google.protobuf.Empty
+	8, // 11: Pbft.PrePrepare:output_type -> google.protobuf.Empty
+	8, // 12: Pbft.Prepare:output_type -> google.protobuf.Empty
+	8, // 13: Pbft.Commit:output_type -> google.protobuf.Empty
+	9, // [9:14] is the sub-list for method output_type
+	4, // [4:9] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_proto_pbft_proto_init() }
@@ -567,7 +717,7 @@ func file_proto_pbft_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_pbft_proto_rawDesc), len(file_proto_pbft_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
