@@ -124,7 +124,7 @@ func preProcess(records [][]string) ([]TransactionSet, error) {
 
 func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftClient, toId string, amount int64, timestamp int64) (*emptypb.Empty, error) {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
-	request := &proto.ClientRequest{
+	request := &proto.Request{
 		Transaction: &proto.Transaction{
 			FromClientId: c.id,
 			ToClientId:   toId,
@@ -134,7 +134,7 @@ func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftCl
 		ClientId:  c.id,
 	}
 
-	reply, err := paxosClient.Request(ctx, request)
+	reply, err := paxosClient.ClientRequest(ctx, request)
 	if err != nil {
 		return nil, fmt.Errorf("Client %s, failed to submit transaction: %w", c.id, err)
 	}
@@ -191,27 +191,27 @@ func configureNodes(nodes map[int]bool) {
 			continue
 		}
 		defer conn.Close()
-		paxosClient := proto.NewPbftClient(conn)
-		ctx := context.Background()
-		if nodes[i] {
-			//log.Printf("Resurrecting node n%d\n", i)
-			_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-				Alive: true,
-			})
-			if err != nil {
-				log.Println("Could not resurrect node", i, "error", err)
-				continue
-			}
-		} else {
-			//log.Printf("Killing node n%d\n", i)
-			_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-				Alive: false,
-			})
-			if err != nil {
-				log.Println("Could not kill node", i, "error", err)
-				continue
-			}
-		}
+		// paxosClient := proto.NewPbftClient(conn)
+		// ctx := context.Background()
+		// if nodes[i] {
+		// 	//log.Printf("Resurrecting node n%d\n", i)
+		// 	_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+		// 		Alive: true,
+		// 	})
+		// 	if err != nil {
+		// 		log.Println("Could not resurrect node", i, "error", err)
+		// 		continue
+		// 	}
+		// } else {
+		// 	//log.Printf("Killing node n%d\n", i)
+		// 	_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+		// 		Alive: false,
+		// 	})
+		// 	if err != nil {
+		// 		log.Println("Could not kill node", i, "error", err)
+		// 		continue
+		// 	}
+		// }
 	}
 }
 
@@ -263,11 +263,11 @@ func examineNodes(nodes []string) {
 				continue
 			}
 			defer conn.Close()
-			paxosClient := proto.NewPbftClient(conn)
-			ctx := context.Background()
-			_, err = paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-				Alive: true,
-			})
+			// paxosClient := proto.NewPbftClient(conn)
+			// ctx := context.Background()
+			// _, err = paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+			// 	Alive: true,
+			// })
 			if err != nil {
 				log.Println("Could not resurrect node", nodeNum, "error", err)
 				continue

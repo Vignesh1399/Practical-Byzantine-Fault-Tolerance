@@ -1,0 +1,107 @@
+package core
+
+import (
+	"crypto/rsa"
+	"pbft/proto"
+	"sync"
+
+	"github.com/redis/go-redis/v9"
+)
+
+type ServerState int
+type RequestState int
+
+const (
+	Backup ServerState = iota
+	Primary
+	Dead
+	Starting
+)
+
+const (
+	None RequestState = iota
+	PrePrepared
+	Prepared
+	Committed
+	Executed
+)
+
+func (s RequestState) String() string {
+	switch s {
+	case None:
+		return "None"
+	case PrePrepared:
+		return "PrePrepared"
+	case Prepared:
+		return "Prepared"
+	case Committed:
+		return "Committed"
+	case Executed:
+		return "Executed"
+	default:
+		return "Unknown"
+	}
+}
+
+func (s ServerState) String() string {
+	switch s {
+	case Backup:
+		return "Backup"
+	case Primary:
+		return "Primary"
+	case Dead:
+		return "Dead"
+	case Starting:
+		return "Starting"
+	default:
+		return "Unknown"
+	}
+}
+
+func IsDead(state ServerState) bool {
+	return state == Dead
+}
+
+type PbftLogEntry struct {
+	SequenceNumber int64
+	State          RequestState
+	View           int64
+	Digest         []byte
+	Request        *proto.Request
+}
+
+type VoteCollector struct {
+	prepareVotes map[string]*proto.PrepareRequest
+	commitVotes  map[string]*proto.CommitRequest
+}
+
+type PbftServer struct {
+	proto.UnimplementedPbftServer
+	RedisClient *redis.Client
+	Mu          sync.Mutex
+	NodeId      string
+	Port        int64
+	Peers       []string
+	Connections map[string]proto.PbftClient
+
+	PrivateKey *rsa.PrivateKey
+	PublicKeys map[string]*rsa.PublicKey
+
+	clientConnMu sync.Mutex
+	clientConn   map[string]proto.ClientListenerClient
+
+	State          ServerState
+	CurrentView    int64
+	SequenceNumber int64
+	Log            map[int64]*PbftLogEntry
+	f              int // number of faulty nodes
+
+	prepareCollectors map[int64]*VoteCollector
+	commitCollectors  map[int64]*VoteCollector
+
+	LastExecSeq int64
+	Pending     map[int64]*proto.Request
+
+	DebugLog     []string
+	DebugNewView []string
+}

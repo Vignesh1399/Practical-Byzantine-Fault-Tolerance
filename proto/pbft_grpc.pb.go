@@ -20,101 +20,101 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Client_SendReply_FullMethodName = "/Client/SendReply"
+	ClientListener_ClientReply_FullMethodName = "/ClientListener/ClientReply"
 )
 
-// ClientClient is the client API for Client service.
+// ClientListenerClient is the client API for ClientListener service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type ClientClient interface {
-	SendReply(ctx context.Context, in *ClientReply, opts ...grpc.CallOption) (*emptypb.Empty, error)
+type ClientListenerClient interface {
+	ClientReply(ctx context.Context, in *Reply, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
-type clientClient struct {
+type clientListenerClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewClientClient(cc grpc.ClientConnInterface) ClientClient {
-	return &clientClient{cc}
+func NewClientListenerClient(cc grpc.ClientConnInterface) ClientListenerClient {
+	return &clientListenerClient{cc}
 }
 
-func (c *clientClient) SendReply(ctx context.Context, in *ClientReply, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *clientListenerClient) ClientReply(ctx context.Context, in *Reply, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, Client_SendReply_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ClientListener_ClientReply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ClientServer is the server API for Client service.
-// All implementations must embed UnimplementedClientServer
+// ClientListenerServer is the server API for ClientListener service.
+// All implementations must embed UnimplementedClientListenerServer
 // for forward compatibility.
-type ClientServer interface {
-	SendReply(context.Context, *ClientReply) (*emptypb.Empty, error)
-	mustEmbedUnimplementedClientServer()
+type ClientListenerServer interface {
+	ClientReply(context.Context, *Reply) (*emptypb.Empty, error)
+	mustEmbedUnimplementedClientListenerServer()
 }
 
-// UnimplementedClientServer must be embedded to have
+// UnimplementedClientListenerServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedClientServer struct{}
+type UnimplementedClientListenerServer struct{}
 
-func (UnimplementedClientServer) SendReply(context.Context, *ClientReply) (*emptypb.Empty, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SendReply not implemented")
+func (UnimplementedClientListenerServer) ClientReply(context.Context, *Reply) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ClientReply not implemented")
 }
-func (UnimplementedClientServer) mustEmbedUnimplementedClientServer() {}
-func (UnimplementedClientServer) testEmbeddedByValue()                {}
+func (UnimplementedClientListenerServer) mustEmbedUnimplementedClientListenerServer() {}
+func (UnimplementedClientListenerServer) testEmbeddedByValue()                        {}
 
-// UnsafeClientServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to ClientServer will
+// UnsafeClientListenerServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ClientListenerServer will
 // result in compilation errors.
-type UnsafeClientServer interface {
-	mustEmbedUnimplementedClientServer()
+type UnsafeClientListenerServer interface {
+	mustEmbedUnimplementedClientListenerServer()
 }
 
-func RegisterClientServer(s grpc.ServiceRegistrar, srv ClientServer) {
-	// If the following call pancis, it indicates UnimplementedClientServer was
+func RegisterClientListenerServer(s grpc.ServiceRegistrar, srv ClientListenerServer) {
+	// If the following call pancis, it indicates UnimplementedClientListenerServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&Client_ServiceDesc, srv)
+	s.RegisterService(&ClientListener_ServiceDesc, srv)
 }
 
-func _Client_SendReply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ClientReply)
+func _ClientListener_ClientReply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Reply)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ClientServer).SendReply(ctx, in)
+		return srv.(ClientListenerServer).ClientReply(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Client_SendReply_FullMethodName,
+		FullMethod: ClientListener_ClientReply_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ClientServer).SendReply(ctx, req.(*ClientReply))
+		return srv.(ClientListenerServer).ClientReply(ctx, req.(*Reply))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// Client_ServiceDesc is the grpc.ServiceDesc for Client service.
+// ClientListener_ServiceDesc is the grpc.ServiceDesc for ClientListener service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var Client_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "Client",
-	HandlerType: (*ClientServer)(nil),
+var ClientListener_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "ClientListener",
+	HandlerType: (*ClientListenerServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "SendReply",
-			Handler:    _Client_SendReply_Handler,
+			MethodName: "ClientReply",
+			Handler:    _ClientListener_ClientReply_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -122,28 +122,20 @@ var Client_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	Pbft_Request_FullMethodName        = "/Pbft/Request"
-	Pbft_HeartBeat_FullMethodName      = "/Pbft/HeartBeat"
-	Pbft_KillRessurrect_FullMethodName = "/Pbft/KillRessurrect"
-	Pbft_PrintDB_FullMethodName        = "/Pbft/PrintDB"
-	Pbft_PrintLog_FullMethodName       = "/Pbft/PrintLog"
-	Pbft_PrintStatus_FullMethodName    = "/Pbft/PrintStatus"
-	Pbft_PrintView_FullMethodName      = "/Pbft/PrintView"
-	Pbft_KillLeader_FullMethodName     = "/Pbft/KillLeader"
+	Pbft_ClientRequest_FullMethodName = "/Pbft/ClientRequest"
+	Pbft_PrePrepare_FullMethodName    = "/Pbft/PrePrepare"
+	Pbft_Prepare_FullMethodName       = "/Pbft/Prepare"
+	Pbft_Commit_FullMethodName        = "/Pbft/Commit"
 )
 
 // PbftClient is the client API for Pbft service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type PbftClient interface {
-	Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	HeartBeat(ctx context.Context, in *HeartBeatRequest, opts ...grpc.CallOption) (*HeartBeatResponse, error)
-	KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error)
-	PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
-	PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error)
-	PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
-	KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error)
+	ClientRequest(ctx context.Context, in *Request, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrePrepare(ctx context.Context, in *PrePrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type pbftClient struct {
@@ -154,80 +146,40 @@ func NewPbftClient(cc grpc.ClientConnInterface) PbftClient {
 	return &pbftClient{cc}
 }
 
-func (c *pbftClient) Request(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *pbftClient) ClientRequest(ctx context.Context, in *Request, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, Pbft_Request_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_ClientRequest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *pbftClient) HeartBeat(ctx context.Context, in *HeartBeatRequest, opts ...grpc.CallOption) (*HeartBeatResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(HeartBeatResponse)
-	err := c.cc.Invoke(ctx, Pbft_HeartBeat_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *pbftClient) KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *pbftClient) PrePrepare(ctx context.Context, in *PrePrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, Pbft_KillRessurrect_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Pbft_PrePrepare_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *pbftClient) PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error) {
+func (c *pbftClient) Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PrintDBResponse)
-	err := c.cc.Invoke(ctx, Pbft_PrintDB_FullMethodName, in, out, cOpts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_Prepare_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *pbftClient) PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
+func (c *pbftClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PrintLogResponse)
-	err := c.cc.Invoke(ctx, Pbft_PrintLog_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *pbftClient) PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PrintStatusResponse)
-	err := c.cc.Invoke(ctx, Pbft_PrintStatus_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *pbftClient) PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PrintLogResponse)
-	err := c.cc.Invoke(ctx, Pbft_PrintView_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *pbftClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(KillLeaderResponse)
-	err := c.cc.Invoke(ctx, Pbft_KillLeader_FullMethodName, in, out, cOpts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_Commit_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -238,14 +190,10 @@ func (c *pbftClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
 type PbftServer interface {
-	Request(context.Context, *ClientRequest) (*emptypb.Empty, error)
-	HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error)
-	KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error)
-	PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error)
-	PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
-	PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error)
-	PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
-	KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error)
+	ClientRequest(context.Context, *Request) (*emptypb.Empty, error)
+	PrePrepare(context.Context, *PrePrepareRequest) (*emptypb.Empty, error)
+	Prepare(context.Context, *PrepareRequest) (*emptypb.Empty, error)
+	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPbftServer()
 }
 
@@ -256,29 +204,17 @@ type PbftServer interface {
 // pointer dereference when methods are called.
 type UnimplementedPbftServer struct{}
 
-func (UnimplementedPbftServer) Request(context.Context, *ClientRequest) (*emptypb.Empty, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Request not implemented")
+func (UnimplementedPbftServer) ClientRequest(context.Context, *Request) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ClientRequest not implemented")
 }
-func (UnimplementedPbftServer) HeartBeat(context.Context, *HeartBeatRequest) (*HeartBeatResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method HeartBeat not implemented")
+func (UnimplementedPbftServer) PrePrepare(context.Context, *PrePrepareRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrePrepare not implemented")
 }
-func (UnimplementedPbftServer) KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method KillRessurrect not implemented")
+func (UnimplementedPbftServer) Prepare(context.Context, *PrepareRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Prepare not implemented")
 }
-func (UnimplementedPbftServer) PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
-}
-func (UnimplementedPbftServer) PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PrintLog not implemented")
-}
-func (UnimplementedPbftServer) PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PrintStatus not implemented")
-}
-func (UnimplementedPbftServer) PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
-}
-func (UnimplementedPbftServer) KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method KillLeader not implemented")
+func (UnimplementedPbftServer) Commit(context.Context, *CommitRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Commit not implemented")
 }
 func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
 func (UnimplementedPbftServer) testEmbeddedByValue()              {}
@@ -301,146 +237,74 @@ func RegisterPbftServer(s grpc.ServiceRegistrar, srv PbftServer) {
 	s.RegisterService(&Pbft_ServiceDesc, srv)
 }
 
-func _Pbft_Request_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ClientRequest)
+func _Pbft_ClientRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Request)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PbftServer).Request(ctx, in)
+		return srv.(PbftServer).ClientRequest(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Pbft_Request_FullMethodName,
+		FullMethod: Pbft_ClientRequest_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).Request(ctx, req.(*ClientRequest))
+		return srv.(PbftServer).ClientRequest(ctx, req.(*Request))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Pbft_HeartBeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HeartBeatRequest)
+func _Pbft_PrePrepare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrePrepareRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PbftServer).HeartBeat(ctx, in)
+		return srv.(PbftServer).PrePrepare(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Pbft_HeartBeat_FullMethodName,
+		FullMethod: Pbft_PrePrepare_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).HeartBeat(ctx, req.(*HeartBeatRequest))
+		return srv.(PbftServer).PrePrepare(ctx, req.(*PrePrepareRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Pbft_KillRessurrect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(KillRessurrectRequest)
+func _Pbft_Prepare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrepareRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PbftServer).KillRessurrect(ctx, in)
+		return srv.(PbftServer).Prepare(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Pbft_KillRessurrect_FullMethodName,
+		FullMethod: Pbft_Prepare_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).KillRessurrect(ctx, req.(*KillRessurrectRequest))
+		return srv.(PbftServer).Prepare(ctx, req.(*PrepareRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Pbft_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrintDBRequest)
+func _Pbft_Commit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CommitRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PbftServer).PrintDB(ctx, in)
+		return srv.(PbftServer).Commit(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Pbft_PrintDB_FullMethodName,
+		FullMethod: Pbft_Commit_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).PrintDB(ctx, req.(*PrintDBRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Pbft_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrintLogRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PbftServer).PrintLog(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Pbft_PrintLog_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).PrintLog(ctx, req.(*PrintLogRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Pbft_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrintStatusRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PbftServer).PrintStatus(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Pbft_PrintStatus_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).PrintStatus(ctx, req.(*PrintStatusRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Pbft_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrintLogRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PbftServer).PrintView(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Pbft_PrintView_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).PrintView(ctx, req.(*PrintLogRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Pbft_KillLeader_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(KillLeaderRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PbftServer).KillLeader(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Pbft_KillLeader_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PbftServer).KillLeader(ctx, req.(*KillLeaderRequest))
+		return srv.(PbftServer).Commit(ctx, req.(*CommitRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -453,36 +317,20 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*PbftServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Request",
-			Handler:    _Pbft_Request_Handler,
+			MethodName: "ClientRequest",
+			Handler:    _Pbft_ClientRequest_Handler,
 		},
 		{
-			MethodName: "HeartBeat",
-			Handler:    _Pbft_HeartBeat_Handler,
+			MethodName: "PrePrepare",
+			Handler:    _Pbft_PrePrepare_Handler,
 		},
 		{
-			MethodName: "KillRessurrect",
-			Handler:    _Pbft_KillRessurrect_Handler,
+			MethodName: "Prepare",
+			Handler:    _Pbft_Prepare_Handler,
 		},
 		{
-			MethodName: "PrintDB",
-			Handler:    _Pbft_PrintDB_Handler,
-		},
-		{
-			MethodName: "PrintLog",
-			Handler:    _Pbft_PrintLog_Handler,
-		},
-		{
-			MethodName: "PrintStatus",
-			Handler:    _Pbft_PrintStatus_Handler,
-		},
-		{
-			MethodName: "PrintView",
-			Handler:    _Pbft_PrintView_Handler,
-		},
-		{
-			MethodName: "KillLeader",
-			Handler:    _Pbft_KillLeader_Handler,
+			MethodName: "Commit",
+			Handler:    _Pbft_Commit_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
