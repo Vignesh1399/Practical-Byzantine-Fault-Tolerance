@@ -1,8 +1,6 @@
 package utils
 
 import (
-	"crypto"
-	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -78,27 +76,6 @@ func Digest(req *proto.Request) []byte {
 	)
 	hash := sha256.Sum256([]byte(data))
 	return hash[:]
-}
-
-func Sign(data []byte, privateKey *rsa.PrivateKey) ([]byte, error) {
-	hash := sha256.Sum256(data)
-	opts := &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthAuto, Hash: crypto.SHA256}
-	sig, err := rsa.SignPSS(rand.Reader, privateKey, crypto.SHA256, hash[:], opts)
-	if err != nil {
-		return nil, err
-	}
-	return sig, nil
-}
-
-func Verify(data []byte, signature []byte, pubKey *rsa.PublicKey) bool {
-	if pubKey == nil {
-		log.Println("Public key is nil")
-		return false
-	}
-	hash := sha256.Sum256(data)
-	opts := &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthAuto, Hash: crypto.SHA256}
-	err := rsa.VerifyPSS(pubKey, crypto.SHA256, hash[:], signature, opts)
-	return err == nil
 }
 
 func CallPrintLog(nodes []string) {
