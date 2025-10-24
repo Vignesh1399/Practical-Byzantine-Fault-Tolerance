@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
@@ -40,16 +41,21 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	primaryNode := s.Peers[int(s.CurrentView)%len(s.Peers)]
 	primaryPubKey, ok := s.PublicKeys[primaryNode]
 	if !ok {
-		return nil, fmt.Errorf("Unknown primary")
+		return nil, fmt.Errorf("unknown primary")
 	}
-	ppSignatureData := []byte(fmt.Sprintf("%d%d%x", request.View, request.SequenceNumber, request.Digest))
-	if !utils.Verify(ppSignatureData, request.Signature, primaryPubKey) {
-		return nil, fmt.Errorf("invalid PrePrepare signature from primary")
+
+	if !utils.VerifyPrePrepare(request, primaryPubKey) {
+		return nil, fmt.Errorf("invalid primary signature")
 	}
 
 	if s.Log[request.SequenceNumber] != nil {
 		log.Printf("[Node: %s] Already received PrePrepare for (v=%d, n=%d)", s.NodeId, request.View, request.SequenceNumber)
 		return &emptypb.Empty{}, nil
+	}
+
+	requestDigest := utils.Digest(request.Request)
+	if !bytes.Equal(requestDigest, request.Digest) {
+		return nil, fmt.Errorf("digests mismatch")
 	}
 
 	entry := NewPbftLogEntry(request.SequenceNumber, request.View, request.Request, request.Digest)
@@ -65,18 +71,28 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		Digest:         request.Digest,
 		ReplicaId:      s.NodeId,
 	}
-	sig, err := utils.Sign(utils.Digest(request.Request), s.PrivateKey)
+	sig, err := utils.SignPrepare(prepareMessage, s.PrivateKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign Prepare: %w", err)
 	}
 	prepareMessage.Signature = sig
 
-	for _, peerAddr := range s.Peers {
-		if peerAddr == s.NodeId {
-			continue
-		}
-		//go s.sendPrepare(peerAddr, prepareMessage)
+	collectorAddr := s.Peers[int(request.View)%len(s.Peers)]
 
-	}
+	go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto.PrepareRequest) {
+	client, ok := s.Connections[collectorAddr]
+	if !ok {
+		log.Printf("[Node: %s] Invalid collector address: %s", s.NodeId, collectorAddr)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	_, err := client.Prepare(ctx, request)
+	if err != nil {
+		log.Printf("[Node: %s] Error sending Prepare to %s: %v", s.NodeId, collectorAddr, err)
+	}
 }

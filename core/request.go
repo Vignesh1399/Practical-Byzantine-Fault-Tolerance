@@ -23,8 +23,8 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	if !ok {
 		return nil, fmt.Errorf("unknown client ID: %s", request.ClientId)
 	}
-	sigData := []byte(fmt.Sprintf("%v%d%s", request.Transaction, request.Timestamp, request.ClientId))
-	if !utils.Verify(sigData, request.Signature, clientPubKey) {
+
+	if !utils.VerifyRequest(request, clientPubKey) {
 		return nil, fmt.Errorf("invalid client signature")
 	}
 	s.SequenceNumber++
@@ -43,7 +43,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		Digest:         requestDigest,
 		Request:        request,
 	}
-	sig, err := utils.Sign(utils.Digest(request), s.PrivateKey)
+	sig, err := utils.SignPrePrepare(prePrepareMessage, s.PrivateKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign PrePrepare: %w", err)
 	}
