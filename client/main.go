@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rsa"
 	"encoding/csv"
 	"flag"
 	"fmt"
@@ -13,15 +14,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
-
-	"google.golang.org/protobuf/types/known/emptypb"
 )
-
-type Client struct {
-	id      string
-	timeout time.Duration
-}
 
 type TransactionInfo struct {
 	fromId string
@@ -122,26 +117,72 @@ func preProcess(records [][]string) ([]TransactionSet, error) {
 	return transactionSets, nil
 }
 
-func (c *Client) SubmitTransaction(ctx context.Context, paxosClient proto.PbftClient, toId string, amount int64, timestamp int64) (*emptypb.Empty, error) {
+func SubmitTransaction(
+	ctx context.Context,
+	clientListener *ClientServer,
+	client *ClientInstance,
+	pbftClient proto.PbftClient,
+	toId string,
+	amount int64,
+	timestamp int64,
+	f int,
+) error {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
+	tx := &proto.Transaction{FromClientId: client.Id, ToClientId: toId, Amount: amount}
 	request := &proto.Request{
-		Transaction: &proto.Transaction{
-			FromClientId: c.id,
-			ToClientId:   toId,
-			Amount:       amount,
-		},
-		Timestamp: timestamp,
-		ClientId:  c.id,
+		Transaction: tx,
+		Timestamp:   timestamp,
+		ClientId:    client.Id,
 	}
 
-	reply, err := paxosClient.ClientRequest(ctx, request)
+	sig, err := utils.SignRequest(request, client.PrivateKey)
+
 	if err != nil {
-		return nil, fmt.Errorf("Client %s, failed to submit transaction: %w", c.id, err)
+		return fmt.Errorf("client %s failed sign: %w", client.Id, err)
 	}
-	return reply, nil
+	request.Signature = sig
+
+	replyChan := make(chan *proto.Reply, (2*f)+1)
+	client.Mu.Lock()
+	client.PendingRequests[timestamp] = replyChan
+	client.Mu.Unlock()
+
+	defer func() {
+		client.Mu.Lock()
+		delete(client.PendingRequests, timestamp)
+		client.Mu.Unlock()
+	}()
+
+	_, err = pbftClient.ClientRequest(ctx, request)
+	if err != nil {
+		return fmt.Errorf("Client %s, failed to submit transaction: %w", client.Id, err)
+	}
+
+	replies := make(map[string]bool)
+	neededReplies := 2*f + 1
+
+	timeoutCtx, cancel := context.WithTimeout(context.Background(), client.Timeout)
+	defer cancel()
+
+	for len(replies) < neededReplies {
+		select {
+		case r := <-replyChan:
+			if !r.Result {
+				continue
+			}
+			if !replies[r.ReplicaId] {
+				replies[r.ReplicaId] = true
+			}
+		case <-timeoutCtx.Done():
+			return fmt.Errorf("client %s timeout waiting for %d replies(got %d)", client.Id, neededReplies, len(replies))
+
+		}
+	}
+	log.Printf("[Client %s] Transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
+	return nil
 }
 
-func fireTransactionsInParallel(transactions TransactionSet, clients map[string]*Client, nodes []string) {
+func fireTransactionsInParallel(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
 	clientTxsInSet := make(map[string][]TransactionInfo)
 	for _, tx := range transactions.transactions {
 		clientTxsInSet[tx.fromId] = append(clientTxsInSet[tx.fromId], tx)
@@ -149,9 +190,22 @@ func fireTransactionsInParallel(transactions TransactionSet, clients map[string]
 
 	//log.Println("Starting to fire transactions for set", transactions.id)
 
+	numNodes := len(nodes)
+	f := (numNodes - 1) / 3
+
+	var wg sync.WaitGroup
+
 	for ClientId, clientTxs := range clientTxsInSet {
-		go func(ClientId string, clientTxs []TransactionInfo) {
-			client := clients[ClientId]
+		clientListener.Mu.Lock()
+		clientInstance, ok := clientListener.Clients[ClientId]
+		clientListener.Mu.Unlock()
+
+		if !ok {
+			log.Printf("Warning: No client instance found for ID %s in transaction set %s. Skipping.", ClientId, transactions.id)
+			continue
+		}
+		wg.Go(func() {
+			client := clientInstance
 			for _, tx := range clientTxs {
 				index := 0
 				success := false
@@ -163,9 +217,9 @@ func fireTransactionsInParallel(transactions TransactionSet, clients map[string]
 						index += 1
 						continue
 					}
-					paxosClient := proto.NewPbftClient(conn)
-					ctx, cancel := context.WithTimeout(context.Background(), client.timeout)
-					_, err = client.SubmitTransaction(ctx, paxosClient, tx.toId, tx.amount, timestamp)
+					pbftClient := proto.NewPbftClient(conn)
+					ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
+					err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f)
 					conn.Close()
 					cancel()
 					if err != nil {
@@ -178,8 +232,9 @@ func fireTransactionsInParallel(transactions TransactionSet, clients map[string]
 					index = index % len(nodes)
 				}
 			}
-		}(ClientId, clientTxs)
+		})
 	}
+	wg.Wait()
 	//log.Println("Finished executing", len(transactions.transactions), "transactions in set", transactions.id)
 }
 
@@ -278,7 +333,7 @@ func examineNodes(nodes []string) {
 	}
 }
 
-func segmentAndRunTransactions(transactions TransactionSet, clients map[string]*Client, nodes []string) {
+func segmentAndRunTransactions(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
 	var batchTransactions []TransactionInfo
 
 	for _, tx := range transactions.transactions {
@@ -288,7 +343,7 @@ func segmentAndRunTransactions(transactions TransactionSet, clients map[string]*
 				id:           transactions.id,
 				transactions: batchTransactions,
 				nodes:        transactions.nodes,
-			}, clients, nodes)
+			}, clientListener, nodes)
 			batchTransactions = []TransactionInfo{}
 			utils.CallKillLeader(nodes)
 			continue
@@ -301,22 +356,59 @@ func segmentAndRunTransactions(transactions TransactionSet, clients map[string]*
 			id:           transactions.id,
 			transactions: batchTransactions,
 			nodes:        transactions.nodes,
-		}, clients, nodes)
+		}, clientListener, nodes)
 	}
 }
 
 func main() {
 	csvPath := flag.String("csv", "transactions.csv", "Path to the CSV file containing transactions")
+	clientPort := flag.Int("port", 50058, "Base port for client listener")
 	flag.Parse()
 
-	clients := make(map[string]*Client)
-	for i := 0; i < 10; i++ {
-		clientId := string('A' + i)
-		clients[clientId] = &Client{
-			id:      clientId,
-			timeout: 3 * time.Second,
+	allClientIDs := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
+	nodes := []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
+
+	clientKeys := make(map[string]*rsa.PrivateKey)
+	replicaKeys := make(map[string]*rsa.PublicKey)
+
+	for _, id := range allClientIDs {
+		path := fmt.Sprintf("keys/%s.private", id)
+		privKey, err := utils.LoadPrivateKey(path)
+		if err != nil {
+			log.Fatalf("Failed load private key %s: %v", id, err)
+		}
+		clientKeys[id] = privKey
+		log.Printf("Loaded private key for %s", id)
+	}
+
+	for _, node := range nodes {
+		path := fmt.Sprintf("keys/%s.pub", node)
+		pubKey, err := utils.LoadPublicKey(path)
+		if err != nil {
+			log.Fatalf("Failed load public key %s: %v", node, err)
+		}
+		replicaKeys[node] = pubKey
+		log.Printf("Loaded public key for %s", node)
+	}
+
+	clientListenAddr := fmt.Sprintf("localhost:%d", *clientPort)
+	clientServer := &ClientServer{
+		Clients:    make(map[string]*ClientInstance),
+		ListenAddr: clientListenAddr,
+		nodeKeys:   replicaKeys,
+	}
+
+	for _, id := range allClientIDs {
+		clientServer.Clients[id] = &ClientInstance{
+			Id:              id,
+			Timeout:         2 * time.Second,
+			PrivateKey:      clientKeys[id],
+			PendingRequests: make(map[int64]chan *proto.Reply),
 		}
 	}
+
+	go startServer(clientServer)
+
 	file, err := os.Open(*csvPath)
 	if err != nil {
 		log.Fatalln("Failed to open CSV file", "error", err)
@@ -338,9 +430,6 @@ func main() {
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
-	var nodes []string = []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
-
-	go startServer()
 
 	for set, transactions := range transactionSets {
 		fmt.Printf("Press 'y' to process Set %d, or 'n' to exit: ", set+1)
@@ -348,7 +437,7 @@ func main() {
 		input := scanner.Text()
 		if strings.ToLower(input) == "y" {
 			configureNodes(transactions.nodes)
-			segmentAndRunTransactions(transactions, clients, nodes)
+			segmentAndRunTransactions(transactions, clientServer, nodes)
 			examineNodes(nodes)
 		} else {
 			log.Println("Exiting...")

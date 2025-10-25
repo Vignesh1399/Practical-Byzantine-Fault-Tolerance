@@ -5,23 +5,57 @@ import (
 	"log"
 	"net"
 	pb "pbft/proto"
+	"pbft/utils"
 
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-func (s *ClientServer) SendReply(ctx context.Context, in *pb.Reply) (*emptypb.Empty, error) {
-	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", in.ClientId, in.Timestamp, in.Result)
+func (c *ClientServer) SendReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
+	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", reply.ClientId, reply.Timestamp, reply.Result)
+
+	c.Mu.Lock()
+	client, clientExists := c.Clients[reply.ClientId]
+	if !clientExists {
+		log.Printf("[Client Listener] Received reply for unknown client %s. Dropping.", reply.ClientId)
+		return &emptypb.Empty{}, nil
+	}
+
+	replicaPublicKey, ok := c.nodeKeys[reply.ReplicaId]
+	if !ok {
+		log.Printf("[Client %s] Received reply from unknown replica %s. Dropping.", client.Id, reply.ReplicaId)
+		return &emptypb.Empty{}, nil
+	}
+
+	if !utils.VerifyReply(reply, replicaPublicKey) {
+		log.Printf("[Client %s] Received invalid signature from replica %s. Dropping.", client.Id, reply.ReplicaId)
+		return &emptypb.Empty{}, nil
+	}
+
+	c.Mu.Lock()
+	replyChan, ok := client.PendingRequests[reply.Timestamp]
+	c.Mu.Unlock()
+
+	if ok {
+		select {
+		case replyChan <- reply:
+		default:
+			log.Printf("[Client %s] Reply channel for ts %d is not ready. Dropping.", client.Id, reply.Timestamp)
+		}
+	} else {
+		log.Printf("[Client %s] Received unexpected reply for ts %d. Dropping.", client.Id, reply.Timestamp)
+	}
+
 	return &emptypb.Empty{}, nil
 }
 
-func startServer() {
-	lis, err := net.Listen("tcp", ":50058")
+func startServer(clientListerner *ClientServer) {
+	lis, err := net.Listen("tcp", clientListerner.ListenAddr)
 	if err != nil {
 		log.Fatalf("failed to listen: %v", err)
 	}
 	s := grpc.NewServer()
-	pb.RegisterClientListenerServer(s, &ClientServer{})
+	pb.RegisterClientListenerServer(s, clientListerner)
 	log.Printf("client server listening at %v", lis.Addr())
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("failed to serve: %v", err)
