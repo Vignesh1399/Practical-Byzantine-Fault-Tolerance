@@ -6,6 +6,7 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -57,4 +58,41 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
 	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
+	clientConnection, ok := s.clientConn[s.clientAddress]
+	if !ok {
+		log.Printf("Client connection not found for address: %s", s.clientAddress)
+		return
+	}
+	s.Mu.Lock()
+	v := s.CurrentView
+	myPrivateKey := s.PrivateKey
+	s.Mu.Unlock()
+
+	reply := &proto.Reply{
+		View:      v,
+		Timestamp: request.Timestamp,
+		ClientId:  request.ClientId,
+		ReplicaId: s.NodeId,
+		Result:    result,
+	}
+
+	sig, err := utils.SignReply(reply, myPrivateKey)
+	if err != nil {
+		log.Printf("Error signing reply for client %s: %v", request.ClientId, err)
+		return
+	}
+	reply.Signature = sig
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	_, err = clientConnection.ClientReply(ctx, reply)
+	if err != nil {
+		log.Printf("Error sending reply to client %s: %v", request.ClientId, err)
+	} else {
+		log.Printf("[Node %s] Sent reply to client %s for request (v=%d, ts=%d)", s.NodeId, request.ClientId, s.CurrentView, request.Timestamp)
+	}
 }

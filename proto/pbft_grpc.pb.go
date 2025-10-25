@@ -122,10 +122,12 @@ var ClientListener_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	Pbft_ClientRequest_FullMethodName = "/Pbft/ClientRequest"
-	Pbft_PrePrepare_FullMethodName    = "/Pbft/PrePrepare"
-	Pbft_Prepare_FullMethodName       = "/Pbft/Prepare"
-	Pbft_Commit_FullMethodName        = "/Pbft/Commit"
+	Pbft_ClientRequest_FullMethodName        = "/Pbft/ClientRequest"
+	Pbft_PrePrepare_FullMethodName           = "/Pbft/PrePrepare"
+	Pbft_Prepare_FullMethodName              = "/Pbft/Prepare"
+	Pbft_Commit_FullMethodName               = "/Pbft/Commit"
+	Pbft_BroadcastPrepareCert_FullMethodName = "/Pbft/BroadcastPrepareCert"
+	Pbft_BroadcastCommitCert_FullMethodName  = "/Pbft/BroadcastCommitCert"
 )
 
 // PbftClient is the client API for Pbft service.
@@ -136,6 +138,8 @@ type PbftClient interface {
 	PrePrepare(ctx context.Context, in *PrePrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	BroadcastPrepareCert(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	BroadcastCommitCert(ctx context.Context, in *CommitCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type pbftClient struct {
@@ -186,6 +190,26 @@ func (c *pbftClient) Commit(ctx context.Context, in *CommitRequest, opts ...grpc
 	return out, nil
 }
 
+func (c *pbftClient) BroadcastPrepareCert(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_BroadcastPrepareCert_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) BroadcastCommitCert(ctx context.Context, in *CommitCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_BroadcastCommitCert_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PbftServer is the server API for Pbft service.
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
@@ -194,6 +218,8 @@ type PbftServer interface {
 	PrePrepare(context.Context, *PrePrepareRequest) (*emptypb.Empty, error)
 	Prepare(context.Context, *PrepareRequest) (*emptypb.Empty, error)
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
+	BroadcastPrepareCert(context.Context, *PrepareCertificate) (*emptypb.Empty, error)
+	BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPbftServer()
 }
 
@@ -215,6 +241,12 @@ func (UnimplementedPbftServer) Prepare(context.Context, *PrepareRequest) (*empty
 }
 func (UnimplementedPbftServer) Commit(context.Context, *CommitRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Commit not implemented")
+}
+func (UnimplementedPbftServer) BroadcastPrepareCert(context.Context, *PrepareCertificate) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BroadcastPrepareCert not implemented")
+}
+func (UnimplementedPbftServer) BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BroadcastCommitCert not implemented")
 }
 func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
 func (UnimplementedPbftServer) testEmbeddedByValue()              {}
@@ -309,6 +341,42 @@ func _Pbft_Commit_Handler(srv interface{}, ctx context.Context, dec func(interfa
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Pbft_BroadcastPrepareCert_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrepareCertificate)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).BroadcastPrepareCert(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_BroadcastPrepareCert_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).BroadcastPrepareCert(ctx, req.(*PrepareCertificate))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_BroadcastCommitCert_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CommitCertificate)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).BroadcastCommitCert(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_BroadcastCommitCert_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).BroadcastCommitCert(ctx, req.(*CommitCertificate))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Pbft_ServiceDesc is the grpc.ServiceDesc for Pbft service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -331,6 +399,14 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Commit",
 			Handler:    _Pbft_Commit_Handler,
+		},
+		{
+			MethodName: "BroadcastPrepareCert",
+			Handler:    _Pbft_BroadcastPrepareCert_Handler,
+		},
+		{
+			MethodName: "BroadcastCommitCert",
+			Handler:    _Pbft_BroadcastCommitCert_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

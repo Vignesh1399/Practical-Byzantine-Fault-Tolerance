@@ -82,17 +82,3 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	return &emptypb.Empty{}, nil
 }
-
-func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto.PrepareRequest) {
-	client, ok := s.Connections[collectorAddr]
-	if !ok {
-		log.Printf("[Node: %s] Invalid collector address: %s", s.NodeId, collectorAddr)
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	_, err := client.Prepare(ctx, request)
-	if err != nil {
-		log.Printf("[Node: %s] Error sending Prepare to %s: %v", s.NodeId, collectorAddr, err)
-	}
-}

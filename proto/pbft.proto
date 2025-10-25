@@ -76,4 +76,6 @@ service Pbft {
   rpc PrePrepare(PrePrepareRequest) returns (google.protobuf.Empty) {}
   rpc Prepare(PrepareRequest) returns (google.protobuf.Empty) {}
   rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}
+  rpc BroadcastPrepareCert(PrepareCertificate) returns (google.protobuf.Empty) {}
+  rpc BroadcastCommitCert(CommitCertificate) returns (google.protobuf.Empty) {}
 }

@@ -652,13 +652,15 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x06digest\x18\x03 \x01(\fR\x06digest\x127\n" +
 	"\x0fcommit_requests\x18\x04 \x03(\v2\x0e.CommitRequestR\x0ecommitRequests2A\n" +
 	"\x0eClientListener\x12/\n" +
-	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xe1\x01\n" +
+	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xed\x02\n" +
 	"\x04Pbft\x123\n" +
 	"\rClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
 	"\n" +
 	"PrePrepare\x12\x12.PrePrepareRequest\x1a\x16.google.protobuf.Empty\"\x00\x124\n" +
 	"\aPrepare\x12\x0f.PrepareRequest\x1a\x16.google.protobuf.Empty\"\x00\x122\n" +
-	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00B\tZ\a./protob\x06proto3"
+	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00\x12E\n" +
+	"\x14BroadcastPrepareCert\x12\x13.PrepareCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12C\n" +
+	"\x13BroadcastCommitCert\x12\x12.CommitCertificate\x1a\x16.google.protobuf.Empty\"\x00B\tZ\a./protob\x06proto3"
 
 var (
 	file_proto_pbft_proto_rawDescOnce sync.Once
@@ -685,25 +687,29 @@ var file_proto_pbft_proto_goTypes = []any{
 	(*emptypb.Empty)(nil),      // 8: google.protobuf.Empty
 }
 var file_proto_pbft_proto_depIdxs = []int32{
-	0, // 0: Request.transaction:type_name -> Transaction
-	1, // 1: PrePrepareRequest.request:type_name -> Request
-	4, // 2: PrepareCertificate.prepare_requests:type_name -> PrepareRequest
-	6, // 3: CommitCertificate.commit_requests:type_name -> CommitRequest
-	2, // 4: ClientListener.ClientReply:input_type -> Reply
-	1, // 5: Pbft.ClientRequest:input_type -> Request
-	3, // 6: Pbft.PrePrepare:input_type -> PrePrepareRequest
-	4, // 7: Pbft.Prepare:input_type -> PrepareRequest
-	6, // 8: Pbft.Commit:input_type -> CommitRequest
-	8, // 9: ClientListener.ClientReply:output_type -> google.protobuf.Empty
-	8, // 10: Pbft.ClientRequest:output_type -> google.protobuf.Empty
-	8, // 11: Pbft.PrePrepare:output_type -> google.protobuf.Empty
-	8, // 12: Pbft.Prepare:output_type -> google.protobuf.Empty
-	8, // 13: Pbft.Commit:output_type -> google.protobuf.Empty
-	9, // [9:14] is the sub-list for method output_type
-	4, // [4:9] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: Request.transaction:type_name -> Transaction
+	1,  // 1: PrePrepareRequest.request:type_name -> Request
+	4,  // 2: PrepareCertificate.prepare_requests:type_name -> PrepareRequest
+	6,  // 3: CommitCertificate.commit_requests:type_name -> CommitRequest
+	2,  // 4: ClientListener.ClientReply:input_type -> Reply
+	1,  // 5: Pbft.ClientRequest:input_type -> Request
+	3,  // 6: Pbft.PrePrepare:input_type -> PrePrepareRequest
+	4,  // 7: Pbft.Prepare:input_type -> PrepareRequest
+	6,  // 8: Pbft.Commit:input_type -> CommitRequest
+	5,  // 9: Pbft.BroadcastPrepareCert:input_type -> PrepareCertificate
+	7,  // 10: Pbft.BroadcastCommitCert:input_type -> CommitCertificate
+	8,  // 11: ClientListener.ClientReply:output_type -> google.protobuf.Empty
+	8,  // 12: Pbft.ClientRequest:output_type -> google.protobuf.Empty
+	8,  // 13: Pbft.PrePrepare:output_type -> google.protobuf.Empty
+	8,  // 14: Pbft.Prepare:output_type -> google.protobuf.Empty
+	8,  // 15: Pbft.Commit:output_type -> google.protobuf.Empty
+	8,  // 16: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
+	8,  // 17: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
+	11, // [11:18] is the sub-list for method output_type
+	4,  // [4:11] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_proto_pbft_proto_init() }
