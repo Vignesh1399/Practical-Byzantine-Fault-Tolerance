@@ -7,9 +7,9 @@ import (
 )
 
 func (s *PbftServer) GetClientConnection(addr string) (proto.ClientListenerClient, error) {
-	s.clientConnMu.Lock()
-	defer s.clientConnMu.Unlock()
-	if client, ok := s.clientConn[addr]; ok {
+	s.ClientConnMu.Lock()
+	defer s.ClientConnMu.Unlock()
+	if client, ok := s.ClientConn[addr]; ok {
 		return client, nil
 	}
 	conn, err := utils.Connect(addr)
@@ -17,16 +17,16 @@ func (s *PbftServer) GetClientConnection(addr string) (proto.ClientListenerClien
 		return nil, fmt.Errorf("failed connect back client %s: %w", addr, err)
 	}
 	client := proto.NewClientListenerClient(conn)
-	s.clientConn[addr] = client
+	s.ClientConn[addr] = client
 	return client, nil
 }
 
 func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollector {
 	var collectors map[int64]*VoteCollector
 	if isPrepare {
-		collectors = s.prepareCollectors
+		collectors = s.PrepareCollectors
 	} else {
-		collectors = s.commitCollectors
+		collectors = s.CommitCollectors
 	}
 
 	collector, ok := collectors[n]

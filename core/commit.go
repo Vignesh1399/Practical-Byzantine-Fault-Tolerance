@@ -75,7 +75,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	log.Printf("[Primary %s] Received Commit from %s for (v=%d, n=%d). Total commits: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.commitVotes))
 	collector.commitVotes[request.ReplicaId] = request
 
-	requiredVotes := len(s.Peers) - s.f
+	requiredVotes := len(s.Peers) - s.F
 	if entry.State >= Prepared && len(collector.commitVotes) >= requiredVotes {
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting Certificate", s.NodeId, v, n)
 		entry.State = Committed
@@ -116,7 +116,7 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	if !bytes.Equal(entry.Digest, cert.Digest) {
 		return fmt.Errorf("[Node %s] digest mismatch n=%d", s.NodeId, n)
 	}
-	requiredVotes := len(s.Peers) - s.f
+	requiredVotes := len(s.Peers) - s.F
 	if len(cert.CommitRequests) < requiredVotes {
 		return fmt.Errorf("[Node %s] insufficient commit certs for n=%d", s.NodeId, n)
 	}

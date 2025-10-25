@@ -60,7 +60,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	collector.prepareVotes[request.ReplicaId] = request
 	log.Printf("[Primary %s] Received Prepare from %s for (v=%d, n=%d). Total prepares: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.prepareVotes))
 
-	requiredVotes := len(s.Peers) - s.f // n - f
+	requiredVotes := len(s.Peers) - s.F // n - f
 	if len(collector.prepareVotes) >= requiredVotes {
 		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting Certificate", s.NodeId, v, n)
 		entry.State = Prepared
@@ -129,7 +129,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	if !bytes.Equal(entry.Digest, cert.Digest) {
 		return nil, fmt.Errorf("digest mismatch")
 	}
-	requiredVotes := len(s.Peers) - s.f
+	requiredVotes := len(s.Peers) - s.F
 	if len(cert.PrepareRequests) < requiredVotes {
 		return nil, fmt.Errorf("Insufficient certs for votes")
 	}

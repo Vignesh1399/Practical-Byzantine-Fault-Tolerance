@@ -90,18 +90,18 @@ type PbftServer struct {
 	PrivateKey *rsa.PrivateKey
 	PublicKeys map[string]*rsa.PublicKey
 
-	clientConnMu  sync.Mutex
-	clientConn    map[string]proto.ClientListenerClient
+	ClientConnMu  sync.Mutex
+	ClientConn    map[string]proto.ClientListenerClient
 	clientAddress string
 
 	State          ServerState
 	CurrentView    int64
 	SequenceNumber int64
 	Log            map[int64]*PbftLogEntry
-	f              int // number of faulty nodes
+	F              int // number of faulty nodes
 
-	prepareCollectors map[int64]*VoteCollector
-	commitCollectors  map[int64]*VoteCollector
+	PrepareCollectors map[int64]*VoteCollector
+	CommitCollectors  map[int64]*VoteCollector
 
 	LastExecSeq int64
 	Pending     map[int64]*proto.Request
