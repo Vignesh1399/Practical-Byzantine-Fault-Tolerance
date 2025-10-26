@@ -18,9 +18,10 @@ import (
 )
 
 var (
-	port       = flag.Int("port", 50051, "The server port")
-	redis_port = flag.Int("redis_port", 6379, "The redis port")
-	keyfile    = flag.String("keyfile", "", "Path to this node's private key file")
+	port        = flag.Int("port", 50051, "The server port")
+	client_port = flag.Int("port", 50058, "The client listener port")
+	redis_port  = flag.Int("redis_port", 6379, "The redis port")
+	keyfile     = flag.String("keyfile", "", "Path to this node's private key file")
 )
 
 func main() {
@@ -40,6 +41,7 @@ func main() {
 	defer rdb.Close()
 
 	nodeId := fmt.Sprintf("localhost:%d", *port)
+	clientPortStr := fmt.Sprintf("%d", *client_port)
 	peers := []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
 	clientIDs := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 
@@ -73,6 +75,10 @@ func main() {
 		Connections:       make(map[string]proto.PbftClient),
 		DebugLog:          make([]string, 0),
 		DebugNewView:      make([]string, 0),
+		ClientAddress:     clientPortStr,
+		LastExecSeq:       0,
+		CurrentView:       0,
+		Log:               make(map[int64]*core.PbftLogEntry),
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {
@@ -90,6 +96,15 @@ func main() {
 			log.Printf("[Node %s] Cannot connect peer %s: %v\n", ps.NodeId, peer, err)
 		}
 		ps.Connections[peer] = client
+	}
+
+	conn, err := utils.Connect(ps.ClientAddress)
+	if err != nil {
+		log.Printf("[Node %s] WARNING: Cannot connect to client listener (%s): %v", ps.NodeId, ps.ClientAddress, err)
+	} else {
+		clientListener := proto.NewClientListenerClient(conn)
+		ps.ClientConn[ps.ClientAddress] = clientListener
+		log.Printf("[Node %s] Pre-connected to client listener (%s)", ps.NodeId, ps.ClientAddress)
 	}
 	proto.RegisterPbftServer(s, ps)
 	log.Println("gRPC server created and registered")

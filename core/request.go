@@ -61,9 +61,9 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 }
 
 func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
-	clientConnection, ok := s.ClientConn[s.clientAddress]
+	clientConnection, ok := s.ClientConn[s.ClientAddress]
 	if !ok {
-		log.Printf("Client connection not found for address: %s", s.clientAddress)
+		log.Printf("Client connection not found for address: %s", s.ClientAddress)
 		return
 	}
 	s.Mu.Lock()

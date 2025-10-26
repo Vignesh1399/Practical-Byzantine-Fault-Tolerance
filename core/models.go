@@ -92,7 +92,7 @@ type PbftServer struct {
 
 	ClientConnMu  sync.Mutex
 	ClientConn    map[string]proto.ClientListenerClient
-	clientAddress string
+	ClientAddress string
 
 	State          ServerState
 	CurrentView    int64
