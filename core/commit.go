@@ -7,7 +7,6 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
-	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -17,9 +16,8 @@ func (s *PbftServer) broadcastCommitCert(peer string, cert *proto.CommitCertific
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	_, err := client.BroadcastCommitCert(ctx, cert)
+
+	_, err := client.BroadcastCommitCert(context.Background(), cert)
 	if err != nil {
 		log.Printf("[Node: %s] Error broadcasting CommitCert to %s: %v", s.NodeId, peer, err)
 	}
@@ -30,9 +28,8 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	_, err := client.Commit(ctx, request)
+
+	_, err := client.Commit(context.Background(), request)
 	if err != nil {
 		log.Printf("[Node: %s] Error sending Commit to %s: %v", s.NodeId, collectorAddr, err)
 	}

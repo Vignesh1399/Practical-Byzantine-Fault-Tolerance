@@ -19,18 +19,18 @@ import (
 
 var (
 	port        = flag.Int("port", 50051, "The server port")
-	client_port = flag.Int("port", 50058, "The client listener port")
+	client_port = flag.Int("client_port", 50058, "The client listener port")
 	redis_port  = flag.Int("redis_port", 6379, "The redis port")
-	keyfile     = flag.String("keyfile", "", "Path to this node's private key file")
 )
 
 func main() {
 	flag.Parse()
-	privateKey, err := utils.LoadPrivateKey(*keyfile)
+	keyfile := fmt.Sprintf("keys/localhost:%d.private", *port)
+	privateKey, err := utils.LoadPrivateKey(keyfile)
 	if err != nil {
-		log.Fatalf("Failed load private key %s: %v", *keyfile, err)
+		log.Fatalf("Failed load private key %s: %v", keyfile, err)
 	}
-	log.Printf("Loaded private key %s", *keyfile)
+	log.Printf("Loaded private key %s", keyfile)
 
 	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", *port))
 	if err != nil {

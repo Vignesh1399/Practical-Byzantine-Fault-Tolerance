@@ -7,7 +7,6 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
-	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -18,9 +17,8 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 		log.Printf("[Node: %s] Invalid collector address: %s", s.NodeId, collectorAddr)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	_, err := client.Prepare(ctx, request)
+
+	_, err := client.Prepare(context.Background(), request)
 	if err != nil {
 		log.Printf("[Node: %s] Error sending Prepare to %s: %v", s.NodeId, collectorAddr, err)
 	}
@@ -102,9 +100,8 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	_, err := client.BroadcastPrepareCert(ctx, cert)
+
+	_, err := client.BroadcastPrepareCert(context.Background(), cert)
 	if err != nil {
 		log.Printf("[Node: %s] Error broadcasting PrepareCert to %s: %v", s.NodeId, peer, err)
 	}
