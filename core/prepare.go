@@ -26,8 +26,9 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 
 func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest) (*emptypb.Empty, error) {
 	s.Mu.Lock()
-	defer s.Mu.Unlock()
-	if IsDead(s.State) || s.State != Primary || request.View != s.CurrentView {
+	log.Println("Prepare grabbing lock")
+	//defer s.Mu.Unlock()
+	if IsDead(s.State) || request.View != s.CurrentView {
 		return nil, fmt.Errorf("invalid state or view")
 	}
 	replicaPublicKey, ok := s.PublicKeys[request.ReplicaId]
@@ -58,7 +59,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	collector.prepareVotes[request.ReplicaId] = request
 	log.Printf("[Primary %s] Received Prepare from %s for (v=%d, n=%d). Total prepares: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.prepareVotes))
 
-	requiredVotes := len(s.Peers) - s.F // n - f
+	requiredVotes := len(s.Peers) - s.F - 1 // n - f - 1
 	if len(collector.prepareVotes) >= requiredVotes {
 		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting Certificate", s.NodeId, v, n)
 		entry.State = Prepared
@@ -70,6 +71,9 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		for _, vote := range collector.prepareVotes {
 			cert.PrepareRequests = append(cert.PrepareRequests, vote)
 		}
+
+		log.Println("Prepare releasing lock")
+		s.Mu.Unlock()
 		for _, peerAddr := range s.Peers {
 			if peerAddr == s.NodeId {
 				continue
@@ -77,6 +81,8 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 			go s.broadcastPrepareCert(peerAddr, cert)
 		}
 
+		s.Mu.Lock()
+		log.Println("Prepare grabbing lock")
 		commitRequest := &proto.CommitRequest{
 			View:           v,
 			SequenceNumber: n,
@@ -92,6 +98,8 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 			log.Printf("Error signing self commit n=%d", n)
 		}
 	}
+	s.Mu.Unlock()
+	log.Println("Prepare releasing lock")
 	return &emptypb.Empty{}, nil
 }
 
@@ -109,9 +117,10 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
 	s.Mu.Lock()
+	log.Println("Broadcast Prepare Cert grabbing lock")
 	defer s.Mu.Unlock()
 	if IsDead(s.State) || cert.View != s.CurrentView {
-		return nil, fmt.Errorf("Invalid state/view")
+		return nil, fmt.Errorf("invalid state/view")
 	}
 
 	n := cert.SequenceNumber

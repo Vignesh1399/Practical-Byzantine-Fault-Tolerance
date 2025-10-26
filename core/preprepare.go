@@ -24,6 +24,7 @@ func (s *PbftServer) sendPrePrepare(peer string, request *proto.PrePrepareReques
 
 func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRequest) (*emptypb.Empty, error) {
 	s.Mu.Lock()
+	log.Println("PrePrepare grabbing lock")
 	defer s.Mu.Lock()
 
 	if IsDead(s.State) {
@@ -77,5 +78,6 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	collectorAddr := s.Peers[int(request.View)%len(s.Peers)]
 
 	go s.sendPrepareToCollector(collectorAddr, prepareMessage)
+	log.Println("PrePrepare releasing lock")
 	return &emptypb.Empty{}, nil
 }

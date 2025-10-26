@@ -401,7 +401,7 @@ func main() {
 	for _, id := range allClientIDs {
 		clientServer.Clients[id] = &ClientInstance{
 			Id:              id,
-			Timeout:         2 * time.Second,
+			Timeout:         5 * time.Second,
 			PrivateKey:      clientKeys[id],
 			PendingRequests: make(map[int64]chan *proto.Reply),
 		}

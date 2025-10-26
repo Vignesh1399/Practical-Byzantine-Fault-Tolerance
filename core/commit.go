@@ -37,8 +37,9 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
 	s.Mu.Lock()
+	log.Println("Commit grabbing lock")
 	defer s.Mu.Unlock()
-	if IsDead(s.State) || s.State != Primary || request.View != s.CurrentView {
+	if IsDead(s.State) || request.View != s.CurrentView {
 		return nil, fmt.Errorf("invalid state/view")
 	}
 
@@ -155,6 +156,7 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 		s.Mu.Unlock()
 		execErr = s.executeTransaction(context.Background(), nextSeq, requestToExec)
 		s.Mu.Lock()
+		log.Println("Process Commit grabbing lock")
 
 		if execErr != nil {
 			log.Printf("[Node %s] Error executing transaction for n=%d: %v", s.NodeId, nextSeq, execErr)
@@ -171,6 +173,7 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 
 func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.CommitCertificate) (*emptypb.Empty, error) {
 	s.Mu.Lock()
+	log.Println("Broadcast Commit grabbing lock")
 	s.processCommitCert(cert)
 	s.Mu.Unlock()
 	return &emptypb.Empty{}, nil
