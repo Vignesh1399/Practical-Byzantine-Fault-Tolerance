@@ -142,7 +142,7 @@ func SubmitTransaction(
 	}
 	request.Signature = sig
 
-	replyChan := make(chan *proto.Reply, (2*f)+1)
+	replyChan := make(chan *proto.Reply, (3*f)+1)
 	client.Mu.Lock()
 	client.PendingRequests[timestamp] = replyChan
 	client.Mu.Unlock()
