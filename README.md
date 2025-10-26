@@ -6,3 +6,4 @@
 * reset all db's and vars after each set
 * attacks parsing
 * attacks trigger code
+* new view
