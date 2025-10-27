@@ -90,12 +90,12 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 	}
 	if result {
 		s.Mu.Lock()
-		defer s.Mu.Unlock()
 		lastReply, ok := s.ClientLastReply[request.ClientId]
 		// Only update if this request's timestamp is newer
 		if !ok || request.Timestamp > lastReply {
 			s.ClientLastReply[request.ClientId] = request.Timestamp
 		}
+		s.Mu.Unlock()
 	}
 	s.Mu.RLock()
 	v := s.CurrentView
