@@ -446,6 +446,7 @@ func main() {
 			configureNodes(transactions.nodes)
 			segmentAndRunTransactions(transactions, clientServer, nodes)
 			examineNodes(nodes)
+			utils.CallResetState(nodes)
 		} else {
 			log.Println("Exiting...")
 			return

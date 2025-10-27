@@ -100,4 +100,5 @@ service Pbft {
   rpc PrintDB(PrintDBRequest) returns (PrintDBResponse);
   rpc PrintStatus(PrintStatusRequest) returns (PrintStatusResponse);
   rpc PrintView(PrintLogRequest) returns (PrintLogResponse);
+  rpc ResetState(google.protobuf.Empty) returns (google.protobuf.Empty);
 }

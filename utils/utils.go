@@ -11,9 +11,11 @@ import (
 	"os"
 	"pbft/proto"
 	pb "pbft/proto"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func Connect(node string) (*grpc.ClientConn, error) {
@@ -174,5 +176,28 @@ func CallKillLeader(nodes []string) {
 			log.Printf("Killed leader on node (%s)", node)
 			return
 		}
+	}
+}
+
+func CallResetState(nodes []string) {
+	for _, nodeAddr := range nodes {
+		conn, err := Connect(nodeAddr)
+		if err != nil {
+			log.Printf("Failed to connect to %s for ResetState: %v", nodeAddr, err)
+			continue
+		}
+
+		client := proto.NewPbftClient(conn)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+
+		_, err = client.ResetState(ctx, &emptypb.Empty{})
+		if err != nil {
+			log.Printf("Error calling ResetState on %s: %v", nodeAddr, err)
+		} else {
+			log.Printf("Successfully reset state on %s", nodeAddr)
+		}
+
+		cancel()
+		conn.Close()
 	}
 }

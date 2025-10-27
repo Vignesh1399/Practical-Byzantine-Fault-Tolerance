@@ -7,6 +7,7 @@ import (
 	pb "pbft/proto"
 
 	"github.com/redis/go-redis/v9"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func (s *PbftServer) PrintDB(ctx context.Context, request *pb.PrintDBRequest) (*pb.PrintDBResponse, error) {
@@ -63,4 +64,49 @@ func (s *PbftServer) PrintView(ctx context.Context, request *pb.PrintLogRequest)
 		logState += fmt.Sprintf("NewView Log Entry %d: %s\n", i+1, entry)
 	}
 	return &pb.PrintLogResponse{Log: logState}, nil
+}
+
+func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*emptypb.Empty, error) {
+	log.Printf("[Node %s] Received RESET command. Resetting all state.", s.NodeId)
+
+	s.Mu.Lock()
+	s.LogMu.Lock()
+	s.PrepareCollectorsMu.Lock()
+	s.CommitCollectorsMu.Lock()
+	s.ExecMu.Lock()
+
+	s.CurrentView = 0
+	s.SequenceNumber = 0
+	s.LastExecSeq = 0
+
+	s.Log = make(map[int64]*PbftLogEntry)
+	s.PrepareCollectors = make(map[int64]*VoteCollector)
+	s.CommitCollectors = make(map[int64]*VoteCollector)
+	s.Pending = make(map[int64]*pb.Request)
+	s.ClientLastReply = make(map[string]int64)
+
+	s.DebugLog = []string{}
+	s.DebugNewView = []string{}
+
+	// 3. Reset the node's initial state (Primary or Backup for View 0)
+	if s.NodeId == s.Peers[0] {
+		s.State = Primary
+	} else {
+		s.State = Backup
+	}
+
+	s.ExecMu.Unlock()
+	s.CommitCollectorsMu.Unlock()
+	s.PrepareCollectorsMu.Unlock()
+	s.LogMu.Unlock()
+	s.Mu.Unlock()
+
+	err := s.RedisClient.FlushDB(context.Background()).Err()
+	if err != nil {
+		log.Printf("[Node %s] FAILED to flush Redis DB: %v", s.NodeId, err)
+		return nil, fmt.Errorf("failed to flush redis: %w", err)
+	}
+
+	log.Printf("[Node %s] State and DB reset complete. Now %s.", s.NodeId, s.State)
+	return &emptypb.Empty{}, nil
 }
