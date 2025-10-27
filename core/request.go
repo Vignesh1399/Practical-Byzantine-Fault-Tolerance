@@ -27,7 +27,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		s.Mu.RUnlock()
 		log.Printf("[Primary %s] Rejecting duplicate request from client %s (ts: %d <= last: %d)", s.NodeId, request.ClientId, request.Timestamp, lastReply)
 
-		go s.sendReplyToClient(request, false)
+		go s.sendReplyToClient(request, false, "Duplicate or old timestamp")
 
 		return &emptypb.Empty{}, nil
 	}
@@ -82,7 +82,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	return &emptypb.Empty{}, nil
 }
 
-func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
+func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool, message string) {
 	clientConnection, ok := s.ClientConn[s.ClientAddress]
 	if !ok {
 		log.Printf("Client connection not found for address: %s", s.ClientAddress)
@@ -109,6 +109,7 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 		ClientId:  request.ClientId,
 		ReplicaId: myNodeId,
 		Result:    result,
+		Message:   message,
 	}
 
 	sig, err := utils.SignReply(reply, myPrivateKey)

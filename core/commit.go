@@ -203,7 +203,7 @@ func (s *PbftServer) tryExecutePending() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
 		defer cancel()
 
-		execErr := s.executeTransaction(ctx, nextSeq, requestToExec)
+		result, message, execErr := s.executeTransaction(ctx, nextSeq, requestToExec)
 
 		if execErr != nil {
 			log.Printf("[Node %s] Error executing transaction for n=%d: %v", s.NodeId, nextSeq, execErr)
@@ -226,7 +226,7 @@ func (s *PbftServer) tryExecutePending() {
 
 		log.Printf("[Node %s] Executed request (v=%d, n=%d)", myNodeId, v, nextSeq)
 
-		go s.sendReplyToClient(entry.Request, execErr == nil)
+		go s.sendReplyToClient(entry.Request, result, message)
 	}
 }
 

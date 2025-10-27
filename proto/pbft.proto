@@ -23,6 +23,7 @@ message Reply {
   string replica_id = 4;
   bool result = 5;
   bytes signature = 6;
+  string message = 7;
 }
 
 message PrePrepareRequest {

@@ -158,6 +158,7 @@ type Reply struct {
 	ReplicaId     string                 `protobuf:"bytes,4,opt,name=replica_id,json=replicaId,proto3" json:"replica_id,omitempty"`
 	Result        bool                   `protobuf:"varint,5,opt,name=result,proto3" json:"result,omitempty"`
 	Signature     []byte                 `protobuf:"bytes,6,opt,name=signature,proto3" json:"signature,omitempty"`
+	Message       string                 `protobuf:"bytes,7,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -232,6 +233,13 @@ func (x *Reply) GetSignature() []byte {
 		return x.Signature
 	}
 	return nil
+}
+
+func (x *Reply) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
 }
 
 type PrePrepareRequest struct {
@@ -976,7 +984,7 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\vtransaction\x18\x01 \x01(\v2\f.TransactionR\vtransaction\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1b\n" +
 	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12\x1c\n" +
-	"\tsignature\x18\x04 \x01(\fR\tsignature\"\xab\x01\n" +
+	"\tsignature\x18\x04 \x01(\fR\tsignature\"\xc5\x01\n" +
 	"\x05Reply\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\x03R\x04view\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1b\n" +
@@ -984,7 +992,8 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\n" +
 	"replica_id\x18\x04 \x01(\tR\treplicaId\x12\x16\n" +
 	"\x06result\x18\x05 \x01(\bR\x06result\x12\x1c\n" +
-	"\tsignature\x18\x06 \x01(\fR\tsignature\"\xaa\x01\n" +
+	"\tsignature\x18\x06 \x01(\fR\tsignature\x12\x18\n" +
+	"\amessage\x18\a \x01(\tR\amessage\"\xaa\x01\n" +
 	"\x11PrePrepareRequest\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\x03R\x04view\x12'\n" +
 	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12\x16\n" +
