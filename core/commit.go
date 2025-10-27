@@ -96,7 +96,6 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	if entry.State >= Prepared && totalVotes >= requiredVotes {
 		s.LogMu.Lock()
 		if entry.State < Committed {
-			entry.State = Committed
 			s.LogMu.Unlock()
 
 			log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting Certificate", myNodeId, v, n)
@@ -124,6 +123,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 
 func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Broadcast Commit Cert grabbing lock", s.NodeId)
 	if IsDead(s.State) || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return fmt.Errorf("invalid state/view")
@@ -142,6 +142,7 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 		return fmt.Errorf("no pre-prepare %d", n)
 	}
 	if entry.State >= Committed {
+		log.Printf("[Replica %s] Already Committed for n=%d", myNodeId, n)
 		return nil
 	}
 	if !bytes.Equal(entry.Digest, cert.Digest) {
@@ -178,19 +179,19 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 
 	s.ExecMu.Lock()
 	s.Pending[n] = entry.Request
-	s.ExecMu.Unlock()
 
 	s.tryExecutePending()
+
+	s.ExecMu.Unlock()
 
 	return nil
 }
 
 func (s *PbftServer) tryExecutePending() {
+	// ExecMu lock grabbed by caller
 	for {
-		s.ExecMu.Lock()
 		nextSeq := s.LastExecSeq + 1
 		requestToExec, hasPending := s.Pending[nextSeq]
-		s.ExecMu.Unlock()
 
 		if !hasPending {
 			break
@@ -206,15 +207,12 @@ func (s *PbftServer) tryExecutePending() {
 		execErr := s.executeTransaction(ctx, nextSeq, requestToExec)
 
 		if execErr != nil {
-			log.Printf("[Node %s] Error executing transaction for n=%d: %v",
-				s.NodeId, nextSeq, execErr)
+			log.Printf("[Node %s] Error executing transaction for n=%d: %v", s.NodeId, nextSeq, execErr)
 			break
 		}
 
-		s.ExecMu.Lock()
 		delete(s.Pending, nextSeq)
 		s.LastExecSeq = nextSeq
-		s.ExecMu.Unlock()
 
 		s.LogMu.Lock()
 		if entry.State < Executed {
