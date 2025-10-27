@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,6 +23,12 @@ type TransactionInfo struct {
 	fromId string
 	toId   string
 	amount int64
+}
+
+var timestampCounter int64
+
+func getUniqueTimestamp() int64 {
+	return atomic.AddInt64(&timestampCounter, 1)
 }
 
 type TransactionSet struct {
@@ -194,9 +201,9 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 	var wg sync.WaitGroup
 
 	for ClientId, clientTxs := range clientTxsInSet {
-		clientListener.Mu.Lock()
+		clientListener.Mu.RLock()
 		clientInstance, ok := clientListener.Clients[ClientId]
-		clientListener.Mu.Unlock()
+		clientListener.Mu.RUnlock()
 
 		if !ok {
 			log.Printf("Warning: No client instance found for ID %s in transaction set %s. Skipping.", ClientId, transactions.id)
@@ -207,7 +214,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 			for _, tx := range clientTxs {
 				index := 0
 				success := false
-				timestamp := time.Now().UnixNano()
+				timestamp := getUniqueTimestamp()
 				for !success {
 					conn, err := utils.Connect(nodes[index])
 					if err != nil {
@@ -362,6 +369,8 @@ func main() {
 	csvPath := flag.String("csv", "transactions.csv", "Path to the CSV file containing transactions")
 	clientPort := flag.Int("port", 50058, "Base port for client listener")
 	flag.Parse()
+
+	atomic.StoreInt64(&timestampCounter, time.Now().UnixNano())
 
 	allClientIDs := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 	nodes := []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}

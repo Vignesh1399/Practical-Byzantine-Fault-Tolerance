@@ -12,7 +12,7 @@ type ClientServer struct {
 	Clients    map[string]*ClientInstance
 	ListenAddr string
 	nodeKeys   map[string]*rsa.PublicKey
-	Mu         sync.Mutex
+	Mu         sync.RWMutex
 }
 
 type ClientInstance struct {

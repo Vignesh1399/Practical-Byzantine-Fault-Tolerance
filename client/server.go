@@ -14,7 +14,10 @@ import (
 func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
 	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", reply.ClientId, reply.Timestamp, reply.Result)
 
+	c.Mu.RLock()
 	client, clientExists := c.Clients[reply.ClientId]
+	c.Mu.RUnlock()
+
 	if !clientExists {
 		log.Printf("[Client Listener] Received reply for unknown client %s. Dropping.", reply.ClientId)
 		return &emptypb.Empty{}, nil
@@ -31,9 +34,9 @@ func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*empty
 		return &emptypb.Empty{}, nil
 	}
 
-	c.Mu.Lock()
+	c.Mu.RLock()
 	replyChan, ok := client.PendingRequests[reply.Timestamp]
-	c.Mu.Unlock()
+	c.Mu.RUnlock()
 
 	if ok {
 		select {
