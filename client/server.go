@@ -14,7 +14,6 @@ import (
 func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
 	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", reply.ClientId, reply.Timestamp, reply.Result)
 
-	c.Mu.Lock()
 	client, clientExists := c.Clients[reply.ClientId]
 	if !clientExists {
 		log.Printf("[Client Listener] Received reply for unknown client %s. Dropping.", reply.ClientId)

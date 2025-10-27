@@ -170,9 +170,7 @@ func SubmitTransaction(
 			if !r.Result {
 				continue
 			}
-			if !replies[r.ReplicaId] {
-				replies[r.ReplicaId] = true
-			}
+			replies[r.ReplicaId] = true
 		case <-timeoutCtx.Done():
 			return fmt.Errorf("client %s timeout waiting for %d replies(got %d)", client.Id, neededReplies, len(replies))
 
@@ -401,7 +399,7 @@ func main() {
 	for _, id := range allClientIDs {
 		clientServer.Clients[id] = &ClientInstance{
 			Id:              id,
-			Timeout:         3 * time.Second,
+			Timeout:         5 * time.Second,
 			PrivateKey:      clientKeys[id],
 			PendingRequests: make(map[int64]chan *proto.Reply),
 		}
