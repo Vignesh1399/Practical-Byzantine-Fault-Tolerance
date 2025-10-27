@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -9,6 +10,7 @@ import (
 	"log"
 	"os"
 	"pbft/proto"
+	pb "pbft/proto"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -87,13 +89,13 @@ func CallPrintLog(nodes []string) {
 		}
 		defer conn.Close()
 
-		// client := pb.NewPbftClient(conn)
-		// resp, err := client.PrintLog(context.Background(), &pb.PrintLogRequest{})
-		// if err != nil {
-		// 	//log.Printf("Error calling PrintLog on node %s: %v", node, err)
-		// 	continue
-		// }
-		// log.Printf("Log from node (%s):\n%s", node, resp.GetLog())
+		client := pb.NewPbftClient(conn)
+		resp, err := client.PrintLog(context.Background(), &pb.PrintLogRequest{})
+		if err != nil {
+			//log.Printf("Error calling PrintLog on node %s: %v", node, err)
+			continue
+		}
+		log.Printf("Log from node (%s):\n%s", node, resp.GetLog())
 	}
 }
 
@@ -106,13 +108,13 @@ func CallPrintStatus(nodes []string, seq int64) {
 		}
 		defer conn.Close()
 
-		// client := pb.NewPbftClient(conn)
-		// resp, err := client.PrintStatus(context.Background(), &pb.PrintStatusRequest{SequenceNumber: seq})
-		// if err != nil {
-		// 	//log.Printf("Error calling PrintStatus on node %s: %v", node, err)
-		// 	continue
-		// }
-		// log.Printf("Status from node (%s) for seq %d: %s", node, seq, resp.GetStatus())
+		client := pb.NewPbftClient(conn)
+		resp, err := client.PrintStatus(context.Background(), &pb.PrintStatusRequest{SequenceNumber: seq})
+		if err != nil {
+			//log.Printf("Error calling PrintStatus on node %s: %v", node, err)
+			continue
+		}
+		log.Printf("Status from node (%s) for seq %d: %s", node, seq, resp.GetStatus())
 	}
 }
 
@@ -125,13 +127,13 @@ func CallPrintView(nodes []string) {
 		}
 		defer conn.Close()
 
-		// client := pb.NewPbftClient(conn)
-		// resp, err := client.PrintView(context.Background(), &pb.PrintLogRequest{})
-		// if err != nil {
-		// 	//log.Printf("Error calling PrintLog on node %s: %v", node, err)
-		// 	continue
-		// }
-		// log.Printf("View from node (%s):\n%s", node, resp.GetLog())
+		client := pb.NewPbftClient(conn)
+		resp, err := client.PrintView(context.Background(), &pb.PrintLogRequest{})
+		if err != nil {
+			//log.Printf("Error calling PrintLog on node %s: %v", node, err)
+			continue
+		}
+		log.Printf("View from node (%s):\n%s", node, resp.GetLog())
 	}
 }
 
@@ -144,13 +146,13 @@ func CallPrintDB(nodes []string) {
 		}
 		defer conn.Close()
 
-		// client := pb.NewPbftClient(conn)
-		// resp, err := client.PrintDB(context.Background(), &pb.PrintDBRequest{})
-		// if err != nil {
-		// 	//log.Printf("Error calling PrintDB on node %s: %v", node, err)
-		// 	continue
-		// }
-		// log.Printf("DB from node (%s):\n%s", node, resp.GetDbState())
+		client := pb.NewPbftClient(conn)
+		resp, err := client.PrintDB(context.Background(), &pb.PrintDBRequest{})
+		if err != nil {
+			//log.Printf("Error calling PrintDB on node %s: %v", node, err)
+			continue
+		}
+		log.Printf("DB from node (%s):\n%s", node, resp.GetDbState())
 	}
 }
 
@@ -163,14 +165,14 @@ func CallKillLeader(nodes []string) {
 		}
 		defer conn.Close()
 
-		// client := pb.NewPbftClient(conn)
-		// _, err = client.KillLeader(context.Background(), &pb.KillLeaderRequest{})
-		// if err != nil {
-		// 	log.Printf("Error calling KillLeader on node %s: %v", node, err)
-		// 	continue
-		// } else {
-		// 	log.Printf("Killed leader on node (%s)", node)
-		// 	return
-		// }
+		client := pb.NewPbftClient(conn)
+		_, err = client.KillLeader(context.Background(), &pb.KillLeaderRequest{})
+		if err != nil {
+			log.Printf("Error calling KillLeader on node %s: %v", node, err)
+			continue
+		} else {
+			log.Printf("Killed leader on node (%s)", node)
+			return
+		}
 	}
 }
