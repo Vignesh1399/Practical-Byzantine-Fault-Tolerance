@@ -22,6 +22,16 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		return nil, fmt.Errorf("node %s is not primary", s.NodeId)
 	}
 
+	lastReply, ok := s.ClientLastReply[request.ClientId]
+	if ok && request.Timestamp <= lastReply {
+		s.Mu.RUnlock()
+		log.Printf("[Primary %s] Rejecting duplicate request from client %s (ts: %d <= last: %d)", s.NodeId, request.ClientId, request.Timestamp, lastReply)
+
+		go s.sendReplyToClient(request, false)
+
+		return &emptypb.Empty{}, nil
+	}
+
 	myNodeID := s.NodeId
 	myPrivateKey := s.PrivateKey
 	peers := s.Peers
@@ -77,6 +87,15 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 	if !ok {
 		log.Printf("Client connection not found for address: %s", s.ClientAddress)
 		return
+	}
+	if result {
+		s.Mu.Lock()
+		defer s.Mu.Unlock()
+		lastReply, ok := s.ClientLastReply[request.ClientId]
+		// Only update if this request's timestamp is newer
+		if !ok || request.Timestamp > lastReply {
+			s.ClientLastReply[request.ClientId] = request.Timestamp
+		}
 	}
 	s.Mu.RLock()
 	v := s.CurrentView

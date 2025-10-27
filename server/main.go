@@ -69,6 +69,7 @@ func main() {
 		PrivateKey:        privateKey,
 		PublicKeys:        publicKeyMap,
 		ClientConn:        make(map[string]proto.ClientListenerClient),
+		ClientLastReply:   make(map[string]int64),
 		PrepareCollectors: make(map[int64]*core.VoteCollector),
 		CommitCollectors:  make(map[int64]*core.VoteCollector),
 		Pending:           make(map[int64]*proto.Request),

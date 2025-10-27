@@ -96,9 +96,10 @@ type PbftServer struct {
 	PrivateKey *rsa.PrivateKey
 	PublicKeys map[string]*rsa.PublicKey
 
-	ClientConnMu  sync.Mutex
-	ClientConn    map[string]proto.ClientListenerClient
-	ClientAddress string
+	ClientConnMu    sync.Mutex
+	ClientConn      map[string]proto.ClientListenerClient
+	ClientAddress   string
+	ClientLastReply map[string]int64
 
 	State          ServerState
 	CurrentView    int64
