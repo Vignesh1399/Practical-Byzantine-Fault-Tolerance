@@ -123,7 +123,6 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 
 func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	s.Mu.RLock()
-	log.Printf("[Node: %s] Broadcast Commit Cert grabbing lock", s.NodeId)
 	if IsDead(s.State) || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return fmt.Errorf("invalid state/view")
@@ -138,11 +137,11 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	v := cert.View
 	entry, ok := s.getLogEntry(n)
 	if !ok {
-		log.Printf("[Replica %s] No log entry %d CommitCert", myNodeId, n)
+		log.Printf("[Node %s] No log entry %d CommitCert", myNodeId, n)
 		return fmt.Errorf("no pre-prepare %d", n)
 	}
 	if entry.State >= Committed {
-		log.Printf("[Replica %s] Already Committed for n=%d", myNodeId, n)
+		log.Printf("[Node %s] Already Committed for n=%d", myNodeId, n)
 		return nil
 	}
 	if !bytes.Equal(entry.Digest, cert.Digest) {
@@ -171,7 +170,7 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 		return fmt.Errorf("insufficient unique cert votes")
 	}
 
-	log.Printf("[Replica %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
+	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 	s.LogMu.Lock()
 	entry.State = Committed
 	entry.CommitCert = cert
