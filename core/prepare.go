@@ -81,7 +81,6 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	if totalVotes >= requiredVotes {
 		s.LogMu.Lock()
 		if entry.State < Prepared {
-			entry.State = Prepared
 			s.LogMu.Unlock()
 
 			log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting Certificate", myNodeId, v, n)
