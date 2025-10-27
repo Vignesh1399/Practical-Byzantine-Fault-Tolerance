@@ -162,7 +162,7 @@ func SubmitTransaction(
 
 	_, err = pbftClient.ClientRequest(ctx, request)
 	if err != nil {
-		return fmt.Errorf("Client %s, failed to submit transaction: %w", client.Id, err)
+		return fmt.Errorf("client %s, failed to submit transaction: %w", client.Id, err)
 	}
 
 	replies := make(map[string]bool)
