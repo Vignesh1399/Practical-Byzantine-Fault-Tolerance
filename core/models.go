@@ -74,6 +74,7 @@ type PbftLogEntry struct {
 }
 
 type VoteCollector struct {
+	mu           sync.Mutex
 	prepareVotes map[string]*proto.PrepareRequest
 	commitVotes  map[string]*proto.CommitRequest
 }
@@ -81,7 +82,12 @@ type VoteCollector struct {
 type PbftServer struct {
 	proto.UnimplementedPbftServer
 	RedisClient *redis.Client
-	Mu          sync.Mutex
+
+	Mu                  sync.RWMutex
+	PrepareCollectoesMu sync.RWMutex
+	CommitCollectorsMU  sync.RWMutex
+	LogMu               sync.RWMutex
+
 	NodeId      string
 	Port        int64
 	Peers       []string
@@ -103,6 +109,7 @@ type PbftServer struct {
 	PrepareCollectors map[int64]*VoteCollector
 	CommitCollectors  map[int64]*VoteCollector
 
+	ExecMu      sync.Mutex
 	LastExecSeq int64
 	Pending     map[int64]*proto.Request
 

@@ -25,12 +25,17 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 }
 
 func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest) (*emptypb.Empty, error) {
-	s.Mu.Lock()
-	log.Println("Prepare grabbing lock")
+	s.Mu.RLock()
+	//log.Println("Prepare grabbing lock")
 	//defer s.Mu.Unlock()
 	if IsDead(s.State) || request.View != s.CurrentView {
 		return nil, fmt.Errorf("invalid state or view")
 	}
+
+	peers := s.Peers
+	f := s.F
+	s.Mu.RUnlock()
+
 	replicaPublicKey, ok := s.PublicKeys[request.ReplicaId]
 	if !ok {
 		return nil, fmt.Errorf("unknown replica")
@@ -41,7 +46,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	n := request.SequenceNumber
 	v := request.View
 
-	entry, ok := s.Log[n]
+	entry, ok := s.getLogEntry(n)
 	if !ok {
 		return nil, fmt.Errorf("no log entry at %d", n)
 	}
@@ -52,54 +57,49 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		return &emptypb.Empty{}, nil
 	}
 	collector := s.getOrCreateCollector(n, true)
+
+	collector.mu.Lock()
 	_, exists := collector.prepareVotes[request.ReplicaId]
 	if exists {
+		collector.mu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
 	collector.prepareVotes[request.ReplicaId] = request
-	log.Printf("[Primary %s] Received Prepare from %s for (v=%d, n=%d). Total prepares: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.prepareVotes))
+	totalVotes := len(collector.prepareVotes)
+	collector.mu.Unlock()
 
-	requiredVotes := len(s.Peers) - s.F - 1 // n - f - 1
-	if len(collector.prepareVotes) >= requiredVotes {
-		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting Certificate", s.NodeId, v, n)
-		entry.State = Prepared
-		cert := &proto.PrepareCertificate{
-			View:           v,
-			SequenceNumber: n,
-			Digest:         entry.Digest,
-		}
-		for _, vote := range collector.prepareVotes {
-			cert.PrepareRequests = append(cert.PrepareRequests, vote)
-		}
+	s.Mu.RLock()
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
 
-		log.Println("Prepare releasing lock")
-		s.Mu.Unlock()
-		for _, peerAddr := range s.Peers {
-			if peerAddr == s.NodeId {
-				continue
+	log.Printf("[Primary %s] Received Prepare from %s for (v=%d, n=%d). Total prepares: %d\n", myNodeId, request.ReplicaId, v, n, totalVotes)
+
+	requiredVotes := len(peers) - f - 1 // n - f - 1
+	if totalVotes >= requiredVotes {
+		s.LogMu.Lock()
+		if entry.State < Prepared {
+			entry.State = Prepared
+			s.LogMu.Unlock()
+
+			log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting Certificate", myNodeId, v, n)
+			collector.mu.Lock()
+			cert := &proto.PrepareCertificate{
+				View:           v,
+				SequenceNumber: n,
+				Digest:         entry.Digest,
 			}
-			go s.broadcastPrepareCert(peerAddr, cert)
-		}
+			for _, vote := range collector.prepareVotes {
+				cert.PrepareRequests = append(cert.PrepareRequests, vote)
+			}
+			collector.mu.Unlock()
 
-		s.Mu.Lock()
-		log.Println("Prepare grabbing lock")
-		commitRequest := &proto.CommitRequest{
-			View:           v,
-			SequenceNumber: n,
-			Digest:         entry.Digest,
-			ReplicaId:      s.NodeId,
-		}
-		signature, err := utils.SignCommit(commitRequest, s.PrivateKey)
-		if err == nil {
-			commitRequest.Signature = signature
-			commitCollector := s.getOrCreateCollector(n, false)
-			commitCollector.commitVotes[s.NodeId] = commitRequest
+			for _, peerAddr := range peers {
+				go s.broadcastPrepareCert(peerAddr, cert)
+			}
 		} else {
-			log.Printf("Error signing self commit n=%d", n)
+			s.LogMu.Unlock()
 		}
 	}
-	s.Mu.Unlock()
-	log.Println("Prepare releasing lock")
 	return &emptypb.Empty{}, nil
 }
 
@@ -116,16 +116,23 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 }
 
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
-	s.Mu.Lock()
-	log.Println("Broadcast Prepare Cert grabbing lock")
-	defer s.Mu.Unlock()
+	s.Mu.RLock()
+	//log.Println("Broadcast Prepare Cert grabbing lock")
 	if IsDead(s.State) || cert.View != s.CurrentView {
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
 	}
 
+	peers := s.Peers
+	f := s.F
+	myNodeId := s.NodeId
+	myPrivateKey := s.PrivateKey
+	s.Mu.RUnlock()
+
 	n := cert.SequenceNumber
 	v := cert.View
-	entry, ok := s.Log[n]
+
+	entry, ok := s.getLogEntry(n)
 	if !ok {
 		return nil, fmt.Errorf("no pre-prepare %d", n)
 	}
@@ -135,9 +142,9 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	if !bytes.Equal(entry.Digest, cert.Digest) {
 		return nil, fmt.Errorf("digest mismatch")
 	}
-	requiredVotes := len(s.Peers) - s.F
+	requiredVotes := len(peers) - f
 	if len(cert.PrepareRequests) < requiredVotes {
-		return nil, fmt.Errorf("Insufficient certs for votes")
+		return nil, fmt.Errorf("insufficient certs for votes")
 	}
 
 	voters := make(map[string]bool)
@@ -159,23 +166,26 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		return nil, fmt.Errorf("insufficient unique cert votes")
 	}
 
-	log.Printf("[Replica %s] Prepare Certificate OK (v=%d, n=%d)", s.NodeId, v, n)
+	log.Printf("[Replica %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
+
+	s.LogMu.Lock()
 	entry.State = Prepared
 	entry.PrepareCert = cert
+	s.LogMu.Unlock()
 
 	commitRequest := &proto.CommitRequest{
 		View:           v,
 		SequenceNumber: n,
 		Digest:         cert.Digest,
-		ReplicaId:      s.NodeId,
+		ReplicaId:      myNodeId,
 	}
-	sig, err := utils.SignCommit(commitRequest, s.PrivateKey)
+	sig, err := utils.SignCommit(commitRequest, myPrivateKey)
 	if err != nil {
 		return nil, fmt.Errorf("falied to sign commit: %w", &err)
 	}
 	commitRequest.Signature = sig
 
-	collectorAddr := s.Peers[int(v)%len(s.Peers)]
+	collectorAddr := peers[int(v)%len(peers)]
 	go s.sendCommitToCollector(collectorAddr, commitRequest)
 	return &emptypb.Empty{}, nil
 }

@@ -54,7 +54,7 @@ func (s *PbftServer) executeTransaction(ctx context.Context, seq int64, request 
 	}
 
 	if insufficientBalanceError {
-		return fmt.Errorf("insufficient funds")
+		log.Printf("[Node %s] Executed transaction for seq %d: %s -> %s, amount %d (INSUFFICIENT FUNDS)", s.NodeId, seq, fromClient, request.GetTransaction().GetToClientId(), amount)
 	}
 
 	return nil

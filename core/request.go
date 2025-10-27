@@ -11,14 +11,21 @@ import (
 )
 
 func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) (*emptypb.Empty, error) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+	s.Mu.RLock()
 	if IsDead(s.State) {
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("node %s is dead", s.NodeId)
 	}
 	if s.State != Primary {
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("node %s is not primary", s.NodeId)
 	}
+
+	myNodeID := s.NodeId
+	myPrivateKey := s.PrivateKey
+	peers := s.Peers
+	s.Mu.RUnlock()
+
 	clientPubKey, ok := s.PublicKeys[request.ClientId]
 	if !ok {
 		return nil, fmt.Errorf("unknown client ID: %s", request.ClientId)
@@ -27,15 +34,18 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	if !utils.VerifyRequest(request, clientPubKey) {
 		return nil, fmt.Errorf("invalid client signature")
 	}
+
+	requestDigest := utils.Digest(request)
+	s.Mu.Lock()
 	s.SequenceNumber++
 	n := s.SequenceNumber
 	v := s.CurrentView
-	requestDigest := utils.Digest(request)
+	s.Mu.Unlock()
 
-	log.Printf("[Primary %s] Received ClientRequest. Assigning (v=%d, n=%d)\n", s.NodeId, v, n)
+	log.Printf("[Primary %s] Received ClientRequest. Assigning (v=%d, n=%d)\n", myNodeID, v, n)
 	entry := NewPbftLogEntry(n, v, request, requestDigest)
 	entry.State = PrePrepared
-	s.Log[n] = entry
+	//s.Log[n] = entry
 
 	prePrepareMessage := &proto.PrePrepareRequest{
 		View:           v,
@@ -43,14 +53,16 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		Digest:         requestDigest,
 		Request:        request,
 	}
-	sig, err := utils.SignPrePrepare(prePrepareMessage, s.PrivateKey)
+	sig, err := utils.SignPrePrepare(prePrepareMessage, myPrivateKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign PrePrepare: %w", err)
 	}
 	prePrepareMessage.Signature = sig
 	entry.PrePrepare = prePrepareMessage
 
-	for _, peerAddr := range s.Peers {
+	s.setLogEntry(n, entry)
+
+	for _, peerAddr := range peers {
 		if peerAddr == s.NodeId {
 			continue
 		}
@@ -65,16 +77,17 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 		log.Printf("Client connection not found for address: %s", s.ClientAddress)
 		return
 	}
-	s.Mu.Lock()
+	s.Mu.RLock()
 	v := s.CurrentView
 	myPrivateKey := s.PrivateKey
-	s.Mu.Unlock()
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
 
 	reply := &proto.Reply{
 		View:      v,
 		Timestamp: request.Timestamp,
 		ClientId:  request.ClientId,
-		ReplicaId: s.NodeId,
+		ReplicaId: myNodeId,
 		Result:    result,
 	}
 
@@ -89,6 +102,6 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 	if err != nil {
 		log.Printf("Error sending reply to client %s: %v", request.ClientId, err)
 	} else {
-		log.Printf("[Node %s] Sent reply to client %s for request (v=%d, ts=%d)", s.NodeId, request.ClientId, s.CurrentView, request.Timestamp)
+		log.Printf("[Node %s] Sent reply to client %s for request (v=%d, ts=%d)", myNodeId, request.ClientId, v, request.Timestamp)
 	}
 }

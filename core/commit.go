@@ -36,12 +36,16 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 }
 
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
-	s.Mu.Lock()
-	log.Println("Commit grabbing lock")
-	defer s.Mu.Unlock()
+	s.Mu.RLock()
+	//log.Println("Commit grabbing lock")
 	if IsDead(s.State) || request.View != s.CurrentView {
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
 	}
+
+	peers := s.Peers
+	f := s.F
+	s.Mu.RUnlock()
 
 	replicaPubKey, ok := s.PublicKeys[request.ReplicaId]
 	if !ok {
@@ -54,7 +58,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 
 	n := request.SequenceNumber
 	v := request.View
-	entry, ok := s.Log[n]
+	entry, ok := s.getLogEntry(n)
 	if !ok {
 		return nil, fmt.Errorf("no log entry for sequence %d", n)
 	}
@@ -66,57 +70,80 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	}
 
 	collector := s.getOrCreateCollector(n, false)
+
+	collector.mu.Lock()
 	_, exists := collector.commitVotes[request.ReplicaId]
 	if exists {
+		collector.mu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
 	log.Printf("[Primary %s] Received Commit from %s for (v=%d, n=%d). Total commits: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.commitVotes))
 	collector.commitVotes[request.ReplicaId] = request
+	totalVotes := len(collector.commitVotes)
+	collector.mu.Unlock()
 
-	requiredVotes := len(s.Peers) - s.F
-	if entry.State >= Prepared && len(collector.commitVotes) >= requiredVotes {
-		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting Certificate", s.NodeId, v, n)
-		entry.State = Committed
-		cert := &proto.CommitCertificate{
-			View:           v,
-			SequenceNumber: n,
-			Digest:         entry.Digest,
-		}
-		for _, vote := range collector.commitVotes {
-			cert.CommitRequests = append(cert.CommitRequests, vote)
-		}
-		for _, peerAddr := range s.Peers {
-			if peerAddr == s.NodeId {
-				s.processCommitCert(cert)
-				continue
+	s.Mu.RLock()
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
+
+	requiredVotes := len(peers) - f
+	if entry.State >= Prepared && totalVotes >= requiredVotes {
+		s.LogMu.Lock()
+		if entry.State < Committed {
+			entry.State = Committed
+			s.LogMu.Unlock()
+
+			log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting Certificate", myNodeId, v, n)
+
+			collector.mu.Lock()
+			cert := &proto.CommitCertificate{
+				View:           v,
+				SequenceNumber: n,
+				Digest:         entry.Digest,
 			}
-			go s.broadcastCommitCert(peerAddr, cert)
+			for _, vote := range collector.commitVotes {
+				cert.CommitRequests = append(cert.CommitRequests, vote)
+			}
+			collector.mu.Unlock()
+
+			for _, peerAddr := range peers {
+				go s.broadcastCommitCert(peerAddr, cert)
+			}
+		} else {
+			s.LogMu.Unlock()
 		}
 	}
 	return &emptypb.Empty{}, nil
 }
 
 func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
+	s.Mu.RLock()
 	if IsDead(s.State) || cert.View != s.CurrentView {
+		s.Mu.RUnlock()
 		return fmt.Errorf("invalid state/view")
 	}
 
+	peers := s.Peers
+	f := s.F
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
+
 	n := cert.SequenceNumber
 	v := cert.View
-	entry, ok := s.Log[n]
+	entry, ok := s.getLogEntry(n)
 	if !ok {
-		log.Printf("[Replica %s] No log entry %d CommitCert", s.NodeId, n)
+		log.Printf("[Replica %s] No log entry %d CommitCert", myNodeId, n)
 		return fmt.Errorf("no pre-prepare %d", n)
 	}
 	if entry.State >= Committed {
 		return nil
 	}
 	if !bytes.Equal(entry.Digest, cert.Digest) {
-		return fmt.Errorf("[Node %s] digest mismatch n=%d", s.NodeId, n)
+		return fmt.Errorf("[Node %s] digest mismatch n=%d", myNodeId, n)
 	}
-	requiredVotes := len(s.Peers) - s.F
+	requiredVotes := len(peers) - f
 	if len(cert.CommitRequests) < requiredVotes {
-		return fmt.Errorf("[Node %s] insufficient commit certs for n=%d", s.NodeId, n)
+		return fmt.Errorf("[Node %s] insufficient commit certs for n=%d", myNodeId, n)
 	}
 
 	voters := make(map[string]bool)
@@ -137,44 +164,68 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 		return fmt.Errorf("insufficient unique cert votes")
 	}
 
-	log.Printf("[Replica %s] Commit Certificate OK (v=%d, n=%d)", s.NodeId, v, n)
+	log.Printf("[Replica %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
+	s.LogMu.Lock()
 	entry.State = Committed
 	entry.CommitCert = cert
+	s.LogMu.Unlock()
+
+	s.ExecMu.Lock()
 	s.Pending[n] = entry.Request
+	s.ExecMu.Unlock()
 
-	var execErr error
-	for {
-		nextSeq := s.LastExecSeq + 1
-		requestToExec, ok := s.Pending[nextSeq]
-		if !ok {
-			break
-		}
-		logEntry, ok := s.Log[nextSeq]
-		if !ok || logEntry.State < Committed {
-			break
-		}
-		s.Mu.Unlock()
-		execErr = s.executeTransaction(context.Background(), nextSeq, requestToExec)
-		s.Mu.Lock()
-		log.Println("Process Commit grabbing lock")
+	s.tryExecutePending()
 
-		if execErr != nil {
-			log.Printf("[Node %s] Error executing transaction for n=%d: %v", s.NodeId, nextSeq, execErr)
-			break
-		}
-		delete(s.Pending, nextSeq)
-		s.LastExecSeq = nextSeq
-		entry.State = Executed
-		log.Printf("[Node %s] Executed request (v=%d, n=%d)", s.NodeId, v, nextSeq)
-		go s.sendReplyToClient(entry.Request, execErr == nil)
-	}
 	return nil
 }
 
+func (s *PbftServer) tryExecutePending() {
+	for {
+		s.ExecMu.Lock()
+		nextSeq := s.LastExecSeq + 1
+		requestToExec, hasPending := s.Pending[nextSeq]
+		s.ExecMu.Unlock()
+
+		if !hasPending {
+			break
+		}
+
+		entry, ok := s.getLogEntry(nextSeq)
+		if !ok || entry.State < Committed {
+			break
+		}
+
+		execErr := s.executeTransaction(context.Background(), nextSeq, requestToExec)
+
+		if execErr != nil {
+			log.Printf("[Node %s] Error executing transaction for n=%d: %v",
+				s.NodeId, nextSeq, execErr)
+			break
+		}
+
+		s.ExecMu.Lock()
+		delete(s.Pending, nextSeq)
+		s.LastExecSeq = nextSeq
+		s.ExecMu.Unlock()
+
+		s.LogMu.Lock()
+		if entry.State < Executed {
+			entry.State = Executed
+		}
+		s.LogMu.Unlock()
+
+		s.Mu.RLock()
+		v := s.CurrentView
+		myNodeId := s.NodeId
+		s.Mu.RUnlock()
+
+		log.Printf("[Node %s] Executed request (v=%d, n=%d)", myNodeId, v, nextSeq)
+
+		go s.sendReplyToClient(entry.Request, execErr == nil)
+	}
+}
+
 func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.CommitCertificate) (*emptypb.Empty, error) {
-	s.Mu.Lock()
-	log.Println("Broadcast Commit grabbing lock")
-	s.processCommitCert(cert)
-	s.Mu.Unlock()
-	return &emptypb.Empty{}, nil
+	err := s.processCommitCert(cert)
+	return &emptypb.Empty{}, err
 }
