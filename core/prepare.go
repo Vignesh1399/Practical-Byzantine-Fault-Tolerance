@@ -171,7 +171,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		return nil, fmt.Errorf("insufficient unique cert votes")
 	}
 
-	log.Printf("[Replica %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
+	log.Printf("[Node %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
 	s.LogMu.Lock()
 	entry.State = Prepared
@@ -186,7 +186,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	}
 	sig, err := utils.SignCommit(commitRequest, myPrivateKey)
 	if err != nil {
-		return nil, fmt.Errorf("falied to sign commit: %w", &err)
+		return nil, fmt.Errorf("falied to sign commit: %w", err)
 	}
 	commitRequest.Signature = sig
 
