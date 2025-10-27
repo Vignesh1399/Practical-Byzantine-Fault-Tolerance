@@ -128,6 +128,12 @@ const (
 	Pbft_Commit_FullMethodName               = "/Pbft/Commit"
 	Pbft_BroadcastPrepareCert_FullMethodName = "/Pbft/BroadcastPrepareCert"
 	Pbft_BroadcastCommitCert_FullMethodName  = "/Pbft/BroadcastCommitCert"
+	Pbft_KillRessurrect_FullMethodName       = "/Pbft/KillRessurrect"
+	Pbft_KillLeader_FullMethodName           = "/Pbft/KillLeader"
+	Pbft_PrintLog_FullMethodName             = "/Pbft/PrintLog"
+	Pbft_PrintDB_FullMethodName              = "/Pbft/PrintDB"
+	Pbft_PrintStatus_FullMethodName          = "/Pbft/PrintStatus"
+	Pbft_PrintView_FullMethodName            = "/Pbft/PrintView"
 )
 
 // PbftClient is the client API for Pbft service.
@@ -140,6 +146,12 @@ type PbftClient interface {
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastPrepareCert(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastCommitCert(ctx context.Context, in *CommitCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error)
+	PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
+	PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error)
+	PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error)
+	PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
 }
 
 type pbftClient struct {
@@ -210,6 +222,66 @@ func (c *pbftClient) BroadcastCommitCert(ctx context.Context, in *CommitCertific
 	return out, nil
 }
 
+func (c *pbftClient) KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_KillRessurrect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(KillLeaderResponse)
+	err := c.cc.Invoke(ctx, Pbft_KillLeader_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrintLogResponse)
+	err := c.cc.Invoke(ctx, Pbft_PrintLog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) PrintDB(ctx context.Context, in *PrintDBRequest, opts ...grpc.CallOption) (*PrintDBResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrintDBResponse)
+	err := c.cc.Invoke(ctx, Pbft_PrintDB_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrintStatusResponse)
+	err := c.cc.Invoke(ctx, Pbft_PrintStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrintLogResponse)
+	err := c.cc.Invoke(ctx, Pbft_PrintView_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PbftServer is the server API for Pbft service.
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
@@ -220,6 +292,12 @@ type PbftServer interface {
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
 	BroadcastPrepareCert(context.Context, *PrepareCertificate) (*emptypb.Empty, error)
 	BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error)
+	KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error)
+	KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error)
+	PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
+	PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error)
+	PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error)
+	PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
 	mustEmbedUnimplementedPbftServer()
 }
 
@@ -247,6 +325,24 @@ func (UnimplementedPbftServer) BroadcastPrepareCert(context.Context, *PrepareCer
 }
 func (UnimplementedPbftServer) BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BroadcastCommitCert not implemented")
+}
+func (UnimplementedPbftServer) KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method KillRessurrect not implemented")
+}
+func (UnimplementedPbftServer) KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method KillLeader not implemented")
+}
+func (UnimplementedPbftServer) PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintLog not implemented")
+}
+func (UnimplementedPbftServer) PrintDB(context.Context, *PrintDBRequest) (*PrintDBResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
+}
+func (UnimplementedPbftServer) PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintStatus not implemented")
+}
+func (UnimplementedPbftServer) PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
 }
 func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
 func (UnimplementedPbftServer) testEmbeddedByValue()              {}
@@ -377,6 +473,114 @@ func _Pbft_BroadcastCommitCert_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Pbft_KillRessurrect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(KillRessurrectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).KillRessurrect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_KillRessurrect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).KillRessurrect(ctx, req.(*KillRessurrectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_KillLeader_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(KillLeaderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).KillLeader(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_KillLeader_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).KillLeader(ctx, req.(*KillLeaderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintLogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).PrintLog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_PrintLog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).PrintLog(ctx, req.(*PrintLogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintDBRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).PrintDB(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_PrintDB_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).PrintDB(ctx, req.(*PrintDBRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).PrintStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_PrintStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).PrintStatus(ctx, req.(*PrintStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintLogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).PrintView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_PrintView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).PrintView(ctx, req.(*PrintLogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Pbft_ServiceDesc is the grpc.ServiceDesc for Pbft service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -407,6 +611,30 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BroadcastCommitCert",
 			Handler:    _Pbft_BroadcastCommitCert_Handler,
+		},
+		{
+			MethodName: "KillRessurrect",
+			Handler:    _Pbft_KillRessurrect_Handler,
+		},
+		{
+			MethodName: "KillLeader",
+			Handler:    _Pbft_KillLeader_Handler,
+		},
+		{
+			MethodName: "PrintLog",
+			Handler:    _Pbft_PrintLog_Handler,
+		},
+		{
+			MethodName: "PrintDB",
+			Handler:    _Pbft_PrintDB_Handler,
+		},
+		{
+			MethodName: "PrintStatus",
+			Handler:    _Pbft_PrintStatus_Handler,
+		},
+		{
+			MethodName: "PrintView",
+			Handler:    _Pbft_PrintView_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

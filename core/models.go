@@ -19,7 +19,7 @@ const (
 )
 
 const (
-	None RequestState = iota
+	NoStatus RequestState = iota
 	PrePrepared
 	Prepared
 	Committed
@@ -28,8 +28,8 @@ const (
 
 func (s RequestState) String() string {
 	switch s {
-	case None:
-		return "None"
+	case NoStatus:
+		return "No Status"
 	case PrePrepared:
 		return "PrePrepared"
 	case Prepared:

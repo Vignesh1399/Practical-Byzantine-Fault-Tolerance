@@ -23,7 +23,7 @@ func (s *PbftServer) GetClientConnection(addr string) (proto.ClientListenerClien
 
 func NewPbftLogEntry(n int64, v int64, req *proto.Request, digest []byte) *PbftLogEntry {
 	return &PbftLogEntry{
-		SequenceNumber: n, State: None, View: v, Digest: digest, Request: req,
+		SequenceNumber: n, State: NoStatus, View: v, Digest: digest, Request: req,
 	}
 }
 

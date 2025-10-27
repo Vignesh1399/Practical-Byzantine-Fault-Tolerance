@@ -63,11 +63,26 @@ message CommitCertificate {
   repeated CommitRequest commit_requests = 4;
 }
 
-
-
-
 service ClientListener {
   rpc ClientReply(Reply) returns (google.protobuf.Empty) {}
+}
+
+message KillRessurrectRequest { bool alive = 1; }
+message KillLeaderRequest {}
+message KillLeaderResponse {}
+message PrintLogRequest {}
+message PrintLogResponse {
+  string log = 1; 
+}
+message PrintDBRequest {}
+message PrintDBResponse { 
+  string db_state = 1; 
+}
+message PrintStatusRequest { 
+  int64 sequence_number = 1; 
+}
+message PrintStatusResponse { 
+  string status = 1; 
 }
 
 
@@ -78,4 +93,11 @@ service Pbft {
   rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}
   rpc BroadcastPrepareCert(PrepareCertificate) returns (google.protobuf.Empty) {}
   rpc BroadcastCommitCert(CommitCertificate) returns (google.protobuf.Empty) {}
+
+  rpc KillRessurrect(KillRessurrectRequest) returns (google.protobuf.Empty);
+  rpc KillLeader(KillLeaderRequest) returns (KillLeaderResponse);
+  rpc PrintLog(PrintLogRequest) returns (PrintLogResponse);
+  rpc PrintDB(PrintDBRequest) returns (PrintDBResponse);
+  rpc PrintStatus(PrintStatusRequest) returns (PrintStatusResponse);
+  rpc PrintView(PrintLogRequest) returns (PrintLogResponse);
 }

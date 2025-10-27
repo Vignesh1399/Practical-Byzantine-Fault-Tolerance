@@ -598,6 +598,370 @@ func (x *CommitCertificate) GetCommitRequests() []*CommitRequest {
 	return nil
 }
 
+type KillRessurrectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Alive         bool                   `protobuf:"varint,1,opt,name=alive,proto3" json:"alive,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KillRessurrectRequest) Reset() {
+	*x = KillRessurrectRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KillRessurrectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KillRessurrectRequest) ProtoMessage() {}
+
+func (x *KillRessurrectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KillRessurrectRequest.ProtoReflect.Descriptor instead.
+func (*KillRessurrectRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *KillRessurrectRequest) GetAlive() bool {
+	if x != nil {
+		return x.Alive
+	}
+	return false
+}
+
+type KillLeaderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KillLeaderRequest) Reset() {
+	*x = KillLeaderRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KillLeaderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KillLeaderRequest) ProtoMessage() {}
+
+func (x *KillLeaderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KillLeaderRequest.ProtoReflect.Descriptor instead.
+func (*KillLeaderRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{9}
+}
+
+type KillLeaderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KillLeaderResponse) Reset() {
+	*x = KillLeaderResponse{}
+	mi := &file_proto_pbft_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KillLeaderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KillLeaderResponse) ProtoMessage() {}
+
+func (x *KillLeaderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KillLeaderResponse.ProtoReflect.Descriptor instead.
+func (*KillLeaderResponse) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{10}
+}
+
+type PrintLogRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintLogRequest) Reset() {
+	*x = PrintLogRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintLogRequest) ProtoMessage() {}
+
+func (x *PrintLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintLogRequest.ProtoReflect.Descriptor instead.
+func (*PrintLogRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{11}
+}
+
+type PrintLogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Log           string                 `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintLogResponse) Reset() {
+	*x = PrintLogResponse{}
+	mi := &file_proto_pbft_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintLogResponse) ProtoMessage() {}
+
+func (x *PrintLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintLogResponse.ProtoReflect.Descriptor instead.
+func (*PrintLogResponse) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PrintLogResponse) GetLog() string {
+	if x != nil {
+		return x.Log
+	}
+	return ""
+}
+
+type PrintDBRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintDBRequest) Reset() {
+	*x = PrintDBRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintDBRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintDBRequest) ProtoMessage() {}
+
+func (x *PrintDBRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintDBRequest.ProtoReflect.Descriptor instead.
+func (*PrintDBRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{13}
+}
+
+type PrintDBResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DbState       string                 `protobuf:"bytes,1,opt,name=db_state,json=dbState,proto3" json:"db_state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintDBResponse) Reset() {
+	*x = PrintDBResponse{}
+	mi := &file_proto_pbft_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintDBResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintDBResponse) ProtoMessage() {}
+
+func (x *PrintDBResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintDBResponse.ProtoReflect.Descriptor instead.
+func (*PrintDBResponse) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PrintDBResponse) GetDbState() string {
+	if x != nil {
+		return x.DbState
+	}
+	return ""
+}
+
+type PrintStatusRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SequenceNumber int64                  `protobuf:"varint,1,opt,name=sequence_number,json=sequenceNumber,proto3" json:"sequence_number,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PrintStatusRequest) Reset() {
+	*x = PrintStatusRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintStatusRequest) ProtoMessage() {}
+
+func (x *PrintStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintStatusRequest.ProtoReflect.Descriptor instead.
+func (*PrintStatusRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PrintStatusRequest) GetSequenceNumber() int64 {
+	if x != nil {
+		return x.SequenceNumber
+	}
+	return 0
+}
+
+type PrintStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintStatusResponse) Reset() {
+	*x = PrintStatusResponse{}
+	mi := &file_proto_pbft_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintStatusResponse) ProtoMessage() {}
+
+func (x *PrintStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintStatusResponse.ProtoReflect.Descriptor instead.
+func (*PrintStatusResponse) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PrintStatusResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
 var File_proto_pbft_proto protoreflect.FileDescriptor
 
 const file_proto_pbft_proto_rawDesc = "" +
@@ -650,9 +1014,23 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x04view\x18\x01 \x01(\x03R\x04view\x12'\n" +
 	"\x0fsequence_number\x18\x02 \x01(\x03R\x0esequenceNumber\x12\x16\n" +
 	"\x06digest\x18\x03 \x01(\fR\x06digest\x127\n" +
-	"\x0fcommit_requests\x18\x04 \x03(\v2\x0e.CommitRequestR\x0ecommitRequests2A\n" +
+	"\x0fcommit_requests\x18\x04 \x03(\v2\x0e.CommitRequestR\x0ecommitRequests\"-\n" +
+	"\x15KillRessurrectRequest\x12\x14\n" +
+	"\x05alive\x18\x01 \x01(\bR\x05alive\"\x13\n" +
+	"\x11KillLeaderRequest\"\x14\n" +
+	"\x12KillLeaderResponse\"\x11\n" +
+	"\x0fPrintLogRequest\"$\n" +
+	"\x10PrintLogResponse\x12\x10\n" +
+	"\x03log\x18\x01 \x01(\tR\x03log\"\x10\n" +
+	"\x0ePrintDBRequest\",\n" +
+	"\x0fPrintDBResponse\x12\x19\n" +
+	"\bdb_state\x18\x01 \x01(\tR\adbState\"=\n" +
+	"\x12PrintStatusRequest\x12'\n" +
+	"\x0fsequence_number\x18\x01 \x01(\x03R\x0esequenceNumber\"-\n" +
+	"\x13PrintStatusResponse\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status2A\n" +
 	"\x0eClientListener\x12/\n" +
-	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xed\x02\n" +
+	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xb1\x05\n" +
 	"\x04Pbft\x123\n" +
 	"\rClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
 	"\n" +
@@ -660,7 +1038,14 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\aPrepare\x12\x0f.PrepareRequest\x1a\x16.google.protobuf.Empty\"\x00\x122\n" +
 	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00\x12E\n" +
 	"\x14BroadcastPrepareCert\x12\x13.PrepareCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12C\n" +
-	"\x13BroadcastCommitCert\x12\x12.CommitCertificate\x1a\x16.google.protobuf.Empty\"\x00B\tZ\a./protob\x06proto3"
+	"\x13BroadcastCommitCert\x12\x12.CommitCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12@\n" +
+	"\x0eKillRessurrect\x12\x16.KillRessurrectRequest\x1a\x16.google.protobuf.Empty\x125\n" +
+	"\n" +
+	"KillLeader\x12\x12.KillLeaderRequest\x1a\x13.KillLeaderResponse\x12/\n" +
+	"\bPrintLog\x12\x10.PrintLogRequest\x1a\x11.PrintLogResponse\x12,\n" +
+	"\aPrintDB\x12\x0f.PrintDBRequest\x1a\x10.PrintDBResponse\x128\n" +
+	"\vPrintStatus\x12\x13.PrintStatusRequest\x1a\x14.PrintStatusResponse\x120\n" +
+	"\tPrintView\x12\x10.PrintLogRequest\x1a\x11.PrintLogResponseB\tZ\a./protob\x06proto3"
 
 var (
 	file_proto_pbft_proto_rawDescOnce sync.Once
@@ -674,17 +1059,26 @@ func file_proto_pbft_proto_rawDescGZIP() []byte {
 	return file_proto_pbft_proto_rawDescData
 }
 
-var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_proto_pbft_proto_goTypes = []any{
-	(*Transaction)(nil),        // 0: Transaction
-	(*Request)(nil),            // 1: Request
-	(*Reply)(nil),              // 2: Reply
-	(*PrePrepareRequest)(nil),  // 3: PrePrepareRequest
-	(*PrepareRequest)(nil),     // 4: PrepareRequest
-	(*PrepareCertificate)(nil), // 5: PrepareCertificate
-	(*CommitRequest)(nil),      // 6: CommitRequest
-	(*CommitCertificate)(nil),  // 7: CommitCertificate
-	(*emptypb.Empty)(nil),      // 8: google.protobuf.Empty
+	(*Transaction)(nil),           // 0: Transaction
+	(*Request)(nil),               // 1: Request
+	(*Reply)(nil),                 // 2: Reply
+	(*PrePrepareRequest)(nil),     // 3: PrePrepareRequest
+	(*PrepareRequest)(nil),        // 4: PrepareRequest
+	(*PrepareCertificate)(nil),    // 5: PrepareCertificate
+	(*CommitRequest)(nil),         // 6: CommitRequest
+	(*CommitCertificate)(nil),     // 7: CommitCertificate
+	(*KillRessurrectRequest)(nil), // 8: KillRessurrectRequest
+	(*KillLeaderRequest)(nil),     // 9: KillLeaderRequest
+	(*KillLeaderResponse)(nil),    // 10: KillLeaderResponse
+	(*PrintLogRequest)(nil),       // 11: PrintLogRequest
+	(*PrintLogResponse)(nil),      // 12: PrintLogResponse
+	(*PrintDBRequest)(nil),        // 13: PrintDBRequest
+	(*PrintDBResponse)(nil),       // 14: PrintDBResponse
+	(*PrintStatusRequest)(nil),    // 15: PrintStatusRequest
+	(*PrintStatusResponse)(nil),   // 16: PrintStatusResponse
+	(*emptypb.Empty)(nil),         // 17: google.protobuf.Empty
 }
 var file_proto_pbft_proto_depIdxs = []int32{
 	0,  // 0: Request.transaction:type_name -> Transaction
@@ -698,15 +1092,27 @@ var file_proto_pbft_proto_depIdxs = []int32{
 	6,  // 8: Pbft.Commit:input_type -> CommitRequest
 	5,  // 9: Pbft.BroadcastPrepareCert:input_type -> PrepareCertificate
 	7,  // 10: Pbft.BroadcastCommitCert:input_type -> CommitCertificate
-	8,  // 11: ClientListener.ClientReply:output_type -> google.protobuf.Empty
-	8,  // 12: Pbft.ClientRequest:output_type -> google.protobuf.Empty
-	8,  // 13: Pbft.PrePrepare:output_type -> google.protobuf.Empty
-	8,  // 14: Pbft.Prepare:output_type -> google.protobuf.Empty
-	8,  // 15: Pbft.Commit:output_type -> google.protobuf.Empty
-	8,  // 16: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
-	8,  // 17: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
-	11, // [11:18] is the sub-list for method output_type
-	4,  // [4:11] is the sub-list for method input_type
+	8,  // 11: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	9,  // 12: Pbft.KillLeader:input_type -> KillLeaderRequest
+	11, // 13: Pbft.PrintLog:input_type -> PrintLogRequest
+	13, // 14: Pbft.PrintDB:input_type -> PrintDBRequest
+	15, // 15: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	11, // 16: Pbft.PrintView:input_type -> PrintLogRequest
+	17, // 17: ClientListener.ClientReply:output_type -> google.protobuf.Empty
+	17, // 18: Pbft.ClientRequest:output_type -> google.protobuf.Empty
+	17, // 19: Pbft.PrePrepare:output_type -> google.protobuf.Empty
+	17, // 20: Pbft.Prepare:output_type -> google.protobuf.Empty
+	17, // 21: Pbft.Commit:output_type -> google.protobuf.Empty
+	17, // 22: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
+	17, // 23: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
+	17, // 24: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	10, // 25: Pbft.KillLeader:output_type -> KillLeaderResponse
+	12, // 26: Pbft.PrintLog:output_type -> PrintLogResponse
+	14, // 27: Pbft.PrintDB:output_type -> PrintDBResponse
+	16, // 28: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	12, // 29: Pbft.PrintView:output_type -> PrintLogResponse
+	17, // [17:30] is the sub-list for method output_type
+	4,  // [4:17] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -723,7 +1129,7 @@ func file_proto_pbft_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_pbft_proto_rawDesc), len(file_proto_pbft_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
