@@ -6,6 +6,7 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -98,7 +99,10 @@ func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool) {
 	}
 	reply.Signature = sig
 
-	_, err = clientConnection.ClientReply(context.Background(), reply)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err = clientConnection.ClientReply(ctx, reply)
 	if err != nil {
 		log.Printf("Error sending reply to client %s: %v", request.ClientId, err)
 	} else {

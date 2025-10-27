@@ -7,6 +7,7 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -16,7 +17,11 @@ func (s *PbftServer) sendPrePrepare(peer string, request *proto.PrePrepareReques
 	if !ok {
 		return
 	}
-	_, err := client.PrePrepare(context.Background(), request)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.PrePrepare(ctx, request)
 	if err != nil {
 		log.Printf("[Node: %s] Error sending PrePrepare to %s: %v", s.NodeId, peer, err)
 	}

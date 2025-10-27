@@ -41,7 +41,7 @@ func main() {
 	defer rdb.Close()
 
 	nodeId := fmt.Sprintf("localhost:%d", *port)
-	clientPortStr := fmt.Sprintf("%d", *client_port)
+	clientAddress := fmt.Sprintf("localhost:%d", *client_port)
 	peers := []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
 	clientIDs := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 
@@ -75,7 +75,7 @@ func main() {
 		Connections:       make(map[string]proto.PbftClient),
 		DebugLog:          make([]string, 0),
 		DebugNewView:      make([]string, 0),
-		ClientAddress:     clientPortStr,
+		ClientAddress:     clientAddress,
 		LastExecSeq:       0,
 		CurrentView:       0,
 		Log:               make(map[int64]*core.PbftLogEntry),

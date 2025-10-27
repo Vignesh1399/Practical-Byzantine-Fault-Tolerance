@@ -84,8 +84,8 @@ type PbftServer struct {
 	RedisClient *redis.Client
 
 	Mu                  sync.RWMutex
-	PrepareCollectoesMu sync.RWMutex
-	CommitCollectorsMU  sync.RWMutex
+	PrepareCollectorsMu sync.RWMutex
+	CommitCollectorsMu  sync.RWMutex
 	LogMu               sync.RWMutex
 
 	NodeId      string

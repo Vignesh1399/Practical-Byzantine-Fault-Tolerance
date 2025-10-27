@@ -21,29 +21,46 @@ func (s *PbftServer) GetClientConnection(addr string) (proto.ClientListenerClien
 	return client, nil
 }
 
-func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollector {
-	var collectors map[int64]*VoteCollector
-	if isPrepare {
-		collectors = s.PrepareCollectors
-	} else {
-		collectors = s.CommitCollectors
-	}
-
-	collector, ok := collectors[n]
-	if !ok {
-		collector = &VoteCollector{
-			prepareVotes: make(map[string]*proto.PrepareRequest),
-			commitVotes:  make(map[string]*proto.CommitRequest),
-		}
-		collectors[n] = collector
-	}
-	return collector
-}
-
 func NewPbftLogEntry(n int64, v int64, req *proto.Request, digest []byte) *PbftLogEntry {
 	return &PbftLogEntry{
 		SequenceNumber: n, State: None, View: v, Digest: digest, Request: req,
 	}
+}
+
+func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollector {
+	if isPrepare {
+		collector, ok := s.PrepareCollectors[n]
+		if !ok {
+			collector = &VoteCollector{
+				prepareVotes: make(map[string]*proto.PrepareRequest),
+				commitVotes:  make(map[string]*proto.CommitRequest),
+			}
+			s.PrepareCollectors[n] = collector
+		}
+		return collector
+	} else {
+		collector, ok := s.CommitCollectors[n]
+		if !ok {
+			collector = &VoteCollector{
+				prepareVotes: make(map[string]*proto.PrepareRequest),
+				commitVotes:  make(map[string]*proto.CommitRequest),
+			}
+			s.CommitCollectors[n] = collector
+		}
+		return collector
+	}
+}
+
+func (s *PbftServer) getOrCreateCommitCollector(n int64) *VoteCollector {
+	s.CommitCollectorsMu.Lock()
+	defer s.CommitCollectorsMu.Unlock()
+	return s.getOrCreateCollector(n, false)
+}
+
+func (s *PbftServer) getOrCreatePrepareCollector(n int64) *VoteCollector {
+	s.PrepareCollectorsMu.Lock()
+	defer s.PrepareCollectorsMu.Unlock()
+	return s.getOrCreateCollector(n, true)
 }
 
 func (s *PbftServer) getLogEntry(n int64) (*PbftLogEntry, bool) {

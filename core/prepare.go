@@ -7,6 +7,7 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -17,8 +18,10 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 		log.Printf("[Node: %s] Invalid collector address: %s", s.NodeId, collectorAddr)
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
 
-	_, err := client.Prepare(context.Background(), request)
+	_, err := client.Prepare(ctx, request)
 	if err != nil {
 		log.Printf("[Node: %s] Error sending Prepare to %s: %v", s.NodeId, collectorAddr, err)
 	}
@@ -56,7 +59,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	if entry.State >= Prepared {
 		return &emptypb.Empty{}, nil
 	}
-	collector := s.getOrCreateCollector(n, true)
+	collector := s.getOrCreatePrepareCollector(n)
 
 	collector.mu.Lock()
 	_, exists := collector.prepareVotes[request.ReplicaId]
@@ -108,8 +111,10 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 	if !ok {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
 
-	_, err := client.BroadcastPrepareCert(context.Background(), cert)
+	_, err := client.BroadcastPrepareCert(ctx, cert)
 	if err != nil {
 		log.Printf("[Node: %s] Error broadcasting PrepareCert to %s: %v", s.NodeId, peer, err)
 	}
@@ -142,7 +147,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	if !bytes.Equal(entry.Digest, cert.Digest) {
 		return nil, fmt.Errorf("digest mismatch")
 	}
-	requiredVotes := len(peers) - f
+	requiredVotes := len(peers) - f - 1
 	if len(cert.PrepareRequests) < requiredVotes {
 		return nil, fmt.Errorf("insufficient certs for votes")
 	}

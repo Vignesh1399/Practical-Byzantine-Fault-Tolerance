@@ -7,6 +7,7 @@ import (
 	"log"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -16,8 +17,10 @@ func (s *PbftServer) broadcastCommitCert(peer string, cert *proto.CommitCertific
 	if !ok {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
 
-	_, err := client.BroadcastCommitCert(context.Background(), cert)
+	_, err := client.BroadcastCommitCert(ctx, cert)
 	if err != nil {
 		log.Printf("[Node: %s] Error broadcasting CommitCert to %s: %v", s.NodeId, peer, err)
 	}
@@ -29,7 +32,10 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 		return
 	}
 
-	_, err := client.Commit(context.Background(), request)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.Commit(ctx, request)
 	if err != nil {
 		log.Printf("[Node: %s] Error sending Commit to %s: %v", s.NodeId, collectorAddr, err)
 	}
@@ -69,7 +75,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		return &emptypb.Empty{}, nil
 	}
 
-	collector := s.getOrCreateCollector(n, false)
+	collector := s.getOrCreateCommitCollector(n)
 
 	collector.mu.Lock()
 	_, exists := collector.commitVotes[request.ReplicaId]
@@ -194,8 +200,10 @@ func (s *PbftServer) tryExecutePending() {
 		if !ok || entry.State < Committed {
 			break
 		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+		defer cancel()
 
-		execErr := s.executeTransaction(context.Background(), nextSeq, requestToExec)
+		execErr := s.executeTransaction(ctx, nextSeq, requestToExec)
 
 		if execErr != nil {
 			log.Printf("[Node %s] Error executing transaction for n=%d: %v",

@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-func (c *ClientServer) SendReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
+func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
 	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", reply.ClientId, reply.Timestamp, reply.Result)
 
 	c.Mu.Lock()
