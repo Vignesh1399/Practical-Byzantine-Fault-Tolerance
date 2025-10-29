@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	pb "pbft/proto"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -95,6 +96,8 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 		s.newViewTimer.Stop()
 		s.newViewTimer = nil
 	}
+	s.RequestTimeout = 2 * time.Second
+	s.NewViewTimeout = 2 * time.Second
 
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
