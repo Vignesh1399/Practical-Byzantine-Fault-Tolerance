@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math/rand"
 	"net"
 	"os"
 	"os/signal"
@@ -61,6 +62,8 @@ func main() {
 		log.Printf("Loaded public key %s", path)
 	}
 
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+
 	ps := &core.PbftServer{
 		RedisClient:          rdb,
 		NodeId:               nodeId,
@@ -82,8 +85,8 @@ func main() {
 		CurrentView:          0,
 		Log:                  make(map[int64]*core.PbftLogEntry),
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
-		RequestTimeout:       2 * time.Second,
-		NewViewTimeout:       2 * time.Second,
+		RequestTimeout:       2*time.Second + time.Duration(r.Intn(500))*time.Millisecond,
+		NewViewTimeout:       4*time.Second + time.Duration(r.Intn(500))*time.Millisecond,
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {

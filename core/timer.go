@@ -41,6 +41,10 @@ func (s *PbftServer) startNewViewTimer(v int64) {
 	timeout := s.NewViewTimeout
 	s.NewViewTimeout *= 2
 
+	if s.NewViewTimeout > 10*time.Second {
+		s.NewViewTimeout /= 2
+	}
+
 	log.Printf("[Node %s] Starting new-view timer for v=%d (%.1fs)", s.NodeId, v, timeout.Seconds())
 	s.newViewTimer = time.AfterFunc(timeout, func() {
 		s.handleNewViewTimeout(v)
