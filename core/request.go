@@ -19,6 +19,11 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	}
 	if s.State != Primary {
 		s.Mu.RUnlock()
+		s.Mu.Lock()
+		if s.requestTimer == nil {
+			s.startRequestTimer()
+		}
+		s.Mu.Unlock()
 		return nil, fmt.Errorf("node %s is not primary", s.NodeId)
 	}
 
