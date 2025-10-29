@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -165,4 +166,83 @@ func VerifyReply(reply *proto.Reply, publicKey *rsa.PublicKey) bool {
 		return false
 	}
 	return Verify(data, reply.Signature, publicKey)
+}
+
+func HashReproposalSet(reqs []*proto.PrePrepareRequest) []byte {
+	if len(reqs) == 0 {
+		return HashData(nil)
+	}
+	var b bytes.Buffer
+	for _, req := range reqs {
+		b.Write(req.GetDigest())
+	}
+	return HashData(b.Bytes())
+}
+
+func HashPreparedProofSet(proofs []*proto.PreparedProof) []byte {
+	if len(proofs) == 0 {
+		return HashData(nil)
+	}
+	var b bytes.Buffer
+	for _, proof := range proofs {
+		if proof.GetPrePrepare() != nil {
+			b.Write(proof.GetPrePrepare().GetDigest())
+		}
+		if proof.GetPrepareCert() != nil {
+			b.Write(proof.GetPrepareCert().GetDigest())
+		}
+	}
+	return HashData(b.Bytes())
+}
+
+func GetViewChangeSignatureData(request *proto.ViewChangeRequest) []byte {
+	if request == nil {
+		return nil
+	}
+	// The signature commits to the view, replica, and the digest of the proof set
+	return []byte(fmt.Sprintf("%d:%s:%x",
+		request.GetView(), request.GetReplicaId(), request.GetProofDigest(),
+	))
+}
+
+func SignViewChange(request *proto.ViewChangeRequest, privateKey *rsa.PrivateKey) ([]byte, error) {
+	data := GetViewChangeSignatureData(request)
+	if data == nil {
+		return nil, fmt.Errorf("cannot sign nil ViewChangeRequest")
+	}
+	return Sign(data, privateKey)
+}
+
+func VerifyViewChange(request *proto.ViewChangeRequest, publicKey *rsa.PublicKey) bool {
+	data := GetViewChangeSignatureData(request)
+	if data == nil || request.Signature == nil {
+		return false
+	}
+	return Verify(data, request.Signature, publicKey)
+}
+
+func GetNewViewSignatureData(request *proto.NewViewRequest) []byte {
+	if request == nil {
+		return nil
+	}
+	// The signature commits to the view, replica, and the digest of the re-proposal set
+	return []byte(fmt.Sprintf("%d:%s:%x",
+		request.GetView(), request.GetReplicaId(), request.GetOsetDigest(),
+	))
+}
+
+func SignNewView(request *proto.NewViewRequest, privateKey *rsa.PrivateKey) ([]byte, error) {
+	data := GetNewViewSignatureData(request)
+	if data == nil {
+		return nil, fmt.Errorf("cannot sign nil NewViewRequest")
+	}
+	return Sign(data, privateKey)
+}
+
+func VerifyNewView(request *proto.NewViewRequest, publicKey *rsa.PublicKey) bool {
+	data := GetNewViewSignatureData(request)
+	if data == nil || request.Signature == nil {
+		return false
+	}
+	return Verify(data, request.Signature, publicKey)
 }

@@ -31,15 +31,11 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	s.Mu.RLock()
 	//log.Println("PrePrepare grabbing lock")
 
-	if IsDead(s.State) {
-		log.Printf("[Node: %s] Dead", s.NodeId)
+	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
+		log.Printf("[Node: %s] Rejecting PrePrepare. State: %s, CurrentView: %d, RequestView: %d",
+			s.NodeId, s.State, s.CurrentView, request.View)
 		s.Mu.RUnlock()
-		return nil, fmt.Errorf("[Node: %s] Dead", s.NodeId)
-	}
-	if request.View != s.CurrentView {
-		log.Printf("[Node: %s] Wrong View, current view: %d, request view: %d", s.NodeId, s.CurrentView, request.View)
-		s.Mu.RUnlock()
-		return nil, fmt.Errorf("[Node: %s] Wrong View", s.NodeId)
+		return nil, fmt.Errorf("[Node: %s] Invalid state or view", s.NodeId)
 	}
 
 	currentView := s.CurrentView
@@ -75,6 +71,12 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	s.setLogEntry(request.SequenceNumber, entry)
 
 	log.Printf("[Node: %s] Received PrePrepare (v=%d, n=%d)\n", myNodeId, request.View, request.SequenceNumber)
+
+	s.Mu.Lock()
+	if s.State == Backup && s.requestTimer == nil {
+		s.startRequestTimer()
+	}
+	s.Mu.Unlock()
 
 	s.Mu.RLock()
 	myPrivateKey := s.PrivateKey

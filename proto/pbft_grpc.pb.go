@@ -128,6 +128,8 @@ const (
 	Pbft_Commit_FullMethodName               = "/Pbft/Commit"
 	Pbft_BroadcastPrepareCert_FullMethodName = "/Pbft/BroadcastPrepareCert"
 	Pbft_BroadcastCommitCert_FullMethodName  = "/Pbft/BroadcastCommitCert"
+	Pbft_ViewChange_FullMethodName           = "/Pbft/ViewChange"
+	Pbft_NewView_FullMethodName              = "/Pbft/NewView"
 	Pbft_KillRessurrect_FullMethodName       = "/Pbft/KillRessurrect"
 	Pbft_KillLeader_FullMethodName           = "/Pbft/KillLeader"
 	Pbft_PrintLog_FullMethodName             = "/Pbft/PrintLog"
@@ -147,6 +149,8 @@ type PbftClient interface {
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastPrepareCert(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastCommitCert(ctx context.Context, in *CommitCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ViewChange(ctx context.Context, in *ViewChangeRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	NewView(ctx context.Context, in *NewViewRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	KillLeader(ctx context.Context, in *KillLeaderRequest, opts ...grpc.CallOption) (*KillLeaderResponse, error)
 	PrintLog(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
@@ -218,6 +222,26 @@ func (c *pbftClient) BroadcastCommitCert(ctx context.Context, in *CommitCertific
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, Pbft_BroadcastCommitCert_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) ViewChange(ctx context.Context, in *ViewChangeRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_ViewChange_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) NewView(ctx context.Context, in *NewViewRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_NewView_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -304,6 +328,8 @@ type PbftServer interface {
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
 	BroadcastPrepareCert(context.Context, *PrepareCertificate) (*emptypb.Empty, error)
 	BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error)
+	ViewChange(context.Context, *ViewChangeRequest) (*emptypb.Empty, error)
+	NewView(context.Context, *NewViewRequest) (*emptypb.Empty, error)
 	KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error)
 	KillLeader(context.Context, *KillLeaderRequest) (*KillLeaderResponse, error)
 	PrintLog(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
@@ -338,6 +364,12 @@ func (UnimplementedPbftServer) BroadcastPrepareCert(context.Context, *PrepareCer
 }
 func (UnimplementedPbftServer) BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BroadcastCommitCert not implemented")
+}
+func (UnimplementedPbftServer) ViewChange(context.Context, *ViewChangeRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ViewChange not implemented")
+}
+func (UnimplementedPbftServer) NewView(context.Context, *NewViewRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method NewView not implemented")
 }
 func (UnimplementedPbftServer) KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method KillRessurrect not implemented")
@@ -485,6 +517,42 @@ func _Pbft_BroadcastCommitCert_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PbftServer).BroadcastCommitCert(ctx, req.(*CommitCertificate))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_ViewChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ViewChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).ViewChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_ViewChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).ViewChange(ctx, req.(*ViewChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_NewView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NewViewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).NewView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_NewView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).NewView(ctx, req.(*NewViewRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -645,6 +713,14 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BroadcastCommitCert",
 			Handler:    _Pbft_BroadcastCommitCert_Handler,
+		},
+		{
+			MethodName: "ViewChange",
+			Handler:    _Pbft_ViewChange_Handler,
+		},
+		{
+			MethodName: "NewView",
+			Handler:    _Pbft_NewView_Handler,
 		},
 		{
 			MethodName: "KillRessurrect",

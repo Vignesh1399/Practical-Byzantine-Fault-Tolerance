@@ -44,7 +44,7 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
 	s.Mu.RLock()
 	//log.Println("Commit grabbing lock")
-	if IsDead(s.State) || request.View != s.CurrentView {
+	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
 	}
@@ -123,7 +123,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 
 func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	s.Mu.RLock()
-	if IsDead(s.State) || cert.View != s.CurrentView {
+	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return fmt.Errorf("invalid state/view")
 	}
@@ -218,6 +218,13 @@ func (s *PbftServer) tryExecutePending() {
 			entry.State = Executed
 		}
 		s.LogMu.Unlock()
+
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		if len(s.Pending) > 0 && s.State == Backup {
+			s.startRequestTimer()
+		}
+		s.Mu.Unlock()
 
 		s.Mu.RLock()
 		v := s.CurrentView

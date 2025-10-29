@@ -64,6 +64,28 @@ message CommitCertificate {
   repeated CommitRequest commit_requests = 4;
 }
 
+message PreparedProof {
+  PrePrepareRequest pre_prepare = 1;
+  PrepareCertificate prepare_cert = 2;
+}
+
+message ViewChangeRequest {
+  int64 view = 1;
+  string replica_id = 2;
+  repeated PreparedProof prepared_proofs = 3;
+  bytes proof_digest = 4;
+  bytes signature = 5;
+}
+
+message NewViewRequest {
+  int64 view = 1;
+  string replica_id = 2;
+  repeated ViewChangeRequest view_change_requests = 3;
+  repeated PrePrepareRequest reproposal_set = 4;
+  bytes oset_digest = 5;
+  bytes signature = 6;
+}
+
 service ClientListener {
   rpc ClientReply(Reply) returns (google.protobuf.Empty) {}
 }
@@ -94,6 +116,9 @@ service Pbft {
   rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}
   rpc BroadcastPrepareCert(PrepareCertificate) returns (google.protobuf.Empty) {}
   rpc BroadcastCommitCert(CommitCertificate) returns (google.protobuf.Empty) {}
+
+  rpc ViewChange(ViewChangeRequest) returns (google.protobuf.Empty) {}
+  rpc NewView(NewViewRequest) returns (google.protobuf.Empty) {}
 
   rpc KillRessurrect(KillRessurrectRequest) returns (google.protobuf.Empty);
   rpc KillLeader(KillLeaderRequest) returns (KillLeaderResponse);

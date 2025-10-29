@@ -31,7 +31,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	s.Mu.RLock()
 	//log.Println("Prepare grabbing lock")
 	//defer s.Mu.Unlock()
-	if IsDead(s.State) || request.View != s.CurrentView {
+	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		return nil, fmt.Errorf("invalid state or view")
 	}
 
@@ -122,7 +122,7 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
 	s.Mu.RLock()
 	//log.Println("Broadcast Prepare Cert grabbing lock")
-	if IsDead(s.State) || cert.View != s.CurrentView {
+	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
 	}

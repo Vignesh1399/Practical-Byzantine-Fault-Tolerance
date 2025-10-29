@@ -63,6 +63,20 @@ func (s *PbftServer) getOrCreatePrepareCollector(n int64) *VoteCollector {
 	return s.getOrCreateCollector(n, true)
 }
 
+func (s *PbftServer) getOrCreateViewChangeCollector(v int64) *ViewChangeCollector {
+	s.ViewChangeCollectorsMu.Lock()
+	defer s.ViewChangeCollectorsMu.Unlock()
+
+	collector, ok := s.ViewChangeCollectors[v]
+	if !ok {
+		collector = &ViewChangeCollector{
+			votes: make(map[string]*proto.ViewChangeRequest),
+		}
+		s.ViewChangeCollectors[v] = collector
+	}
+	return collector
+}
+
 func (s *PbftServer) getLogEntry(n int64) (*PbftLogEntry, bool) {
 	s.LogMu.RLock()
 	defer s.LogMu.RUnlock()

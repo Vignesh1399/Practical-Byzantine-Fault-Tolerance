@@ -1,0 +1,367 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log"
+	"pbft/proto"
+	"pbft/utils"
+	"time"
+
+	"google.golang.org/protobuf/types/known/emptypb"
+)
+
+func (s *PbftServer) startViewChange() {
+	s.Mu.Lock()
+
+	s.stopRequestTimer()
+	s.stopNewViewTimer()
+
+	targetView := s.CurrentView + 1
+	s.State = ViewChanging
+	s.CurrentView = targetView
+
+	log.Printf("[Node %s] STARTING VIEW CHANGE for v=%d", s.NodeId, targetView)
+	myNodeId := s.NodeId
+	myPrivateKey := s.PrivateKey
+	peers := s.Peers
+	s.LogMu.RLock()
+	var proofs []*proto.PreparedProof
+
+	for _, entry := range s.Log {
+		if entry.State >= Prepared && entry.PrePrepare != nil && entry.PrepareCert != nil {
+			proofs = append(proofs, &proto.PreparedProof{
+				PrePrepare:  entry.PrePrepare,
+				PrepareCert: entry.PrepareCert,
+			})
+		}
+	}
+	s.LogMu.RUnlock()
+	s.Mu.Unlock()
+
+	proofDigest := utils.HashPreparedProofSet(proofs)
+
+	viewChangeMsg := &proto.ViewChangeRequest{
+		View:           targetView,
+		ReplicaId:      myNodeId,
+		PreparedProofs: proofs,
+		ProofDigest:    proofDigest,
+	}
+	sig, err := utils.SignViewChange(viewChangeMsg, myPrivateKey)
+	if err != nil {
+		log.Printf("[Node %s] Failed to sign ViewChange: %v", myNodeId, err)
+		return
+	}
+	viewChangeMsg.Signature = sig
+
+	// Broadcast to all peers
+	for _, peer := range peers {
+		go s.broadcastViewChange(peer, viewChangeMsg)
+	}
+
+}
+
+func (s *PbftServer) broadcastViewChange(peer string, msg *proto.ViewChangeRequest) {
+	client, ok := s.Connections[peer]
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.ViewChange(ctx, msg)
+	if err != nil {
+		log.Printf("[Node: %s] Error sending ViewChange to %s: %v", s.NodeId, peer, err)
+	}
+}
+
+func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRequest) (*emptypb.Empty, error) {
+	s.Mu.RLock()
+	v := request.View
+	log.Printf("[Node %s] Received ViewChange from %s for v=%d (My View: %d, State: %s)", s.NodeId, request.ReplicaId, v, s.CurrentView, s.State)
+
+	if v < s.CurrentView {
+		s.Mu.Unlock()
+		return nil, fmt.Errorf("old view change msg")
+	}
+	s.Mu.RUnlock()
+
+	if v > s.CurrentView {
+		s.Mu.Lock()
+
+		if v > s.CurrentView {
+			s.Mu.Unlock()
+			s.startViewChange()
+		} else {
+			s.Mu.Unlock()
+		}
+
+		return nil, fmt.Errorf("node is behind")
+	}
+	s.Mu.RLock()
+	if s.State != ViewChanging {
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("not in view changing state")
+	}
+
+	peers := s.Peers
+	f := s.F
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
+
+	replicaPubKey, ok := s.PublicKeys[request.ReplicaId]
+	if !ok {
+		return nil, fmt.Errorf("unknown replica")
+	}
+	if !utils.VerifyViewChange(request, replicaPubKey) {
+		return nil, fmt.Errorf("invalid signature")
+	}
+	calculatedDigest := utils.HashPreparedProofSet(request.PreparedProofs)
+	if !bytes.Equal(calculatedDigest, request.GetProofDigest()) {
+		return nil, fmt.Errorf("invalid proof digest, p-set mismatch")
+	}
+
+	collector := s.getOrCreateViewChangeCollector(v)
+	collector.mu.Lock()
+	_, exists := collector.votes[request.ReplicaId]
+	if exists {
+		collector.mu.Unlock()
+		return &emptypb.Empty{}, nil
+	}
+	collector.votes[request.ReplicaId] = request
+	totalVotes := len(collector.votes)
+	collector.mu.Unlock()
+
+	log.Printf("[Node %s] Collected %d ViewChange votes for v=%d", myNodeId, totalVotes, v)
+	requiredVotes := 2*f + 1
+	newPrimary := peers[int(v)%len(peers)]
+
+	if totalVotes == requiredVotes {
+		log.Printf("[Node %s] Got ViewChange quorum (2f+1) for v=%d", myNodeId, v)
+		s.Mu.Lock()
+		s.startNewViewTimer(v)
+		s.Mu.Unlock()
+
+		if myNodeId == newPrimary {
+			go s.sendNewView(v, collector.votes)
+		}
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) validatePreparedProof(proof *proto.PreparedProof) bool {
+	if proof == nil || proof.PrePrepare == nil || proof.PrepareCert == nil {
+		return false
+	}
+	return bytes.Equal(proof.PrePrepare.Digest, proof.PrepareCert.Digest)
+}
+
+func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequest) {
+	s.Mu.Lock()
+	myNodeId := s.NodeId
+	myPrivateKey := s.PrivateKey
+	peers := s.Peers
+
+	log.Printf("[Node %s] I am the new Primary for v=%d. Sending NewView.", myNodeId, v)
+
+	reproposalMap := make(map[int64]*proto.PrePrepareRequest)
+	maxPreparedS := s.LastExecSeq
+
+	for _, votes := range votes {
+		for _, proof := range votes.PreparedProofs {
+			if !s.validatePreparedProof(proof) {
+				continue
+			}
+			n := proof.PrePrepare.SequenceNumber
+			if n > maxPreparedS {
+				maxPreparedS = n
+			}
+
+			existing, ok := reproposalMap[n]
+			if !ok || proof.PrePrepare.View > existing.View {
+				reproposalMap[n] = proof.PrePrepare
+			}
+		}
+	}
+
+	maxS := maxPreparedS
+	s.LogMu.RLock()
+	for n, _ := range s.Log {
+		if n > maxS {
+			maxS = n
+		}
+	}
+	s.LogMu.RUnlock()
+
+	var reproposalSet []*proto.PrePrepareRequest
+
+	s.LogMu.Lock()
+	for n := 1; n <= int(maxS); n++ {
+		var newPrePrepare *proto.PrePrepareRequest
+
+		prePrepare, wasPrepared := reproposalMap[int64(n)]
+
+		if wasPrepared {
+			newPrePrepare = &proto.PrePrepareRequest{
+				View:           v,
+				SequenceNumber: int64(n),
+				Digest:         prePrepare.Digest,
+				Request:        prePrepare.Request,
+			}
+		} else {
+			nullReq := &proto.Request{ClientId: "null", Timestamp: 0}
+			nullDigest := utils.Digest(nullReq)
+			newPrePrepare = &proto.PrePrepareRequest{
+				View:           v,
+				SequenceNumber: int64(n),
+				Digest:         nullDigest,
+				Request:        nullReq,
+			}
+		}
+
+		sig, err := utils.SignPrePrepare(newPrePrepare, myPrivateKey)
+		if err != nil {
+			log.Printf("[Node %s] Failed to sign re-proposal for n=%d: %v", myNodeId, n, err)
+			continue
+		}
+		newPrePrepare.Signature = sig
+		reproposalSet = append(reproposalSet, newPrePrepare)
+	}
+	s.LogMu.Unlock()
+
+	osetDigest := utils.HashReproposalSet(reproposalSet)
+
+	newViewMsg := &proto.NewViewRequest{
+		View:          v,
+		ReplicaId:     myNodeId,
+		OsetDigest:    osetDigest,
+		ReproposalSet: reproposalSet,
+	}
+	for _, vote := range votes {
+		newViewMsg.ViewChangeRequests = append(newViewMsg.ViewChangeRequests, vote)
+	}
+
+	sig, err := utils.SignNewView(newViewMsg, myPrivateKey)
+	if err != nil {
+		log.Printf("[Node %s] Failed to sign NewView: %v", myNodeId, err)
+		return
+	}
+	newViewMsg.Signature = sig
+	s.Mu.Unlock()
+
+	for _, peer := range peers {
+		go s.sendNewViewToPeer(peer, newViewMsg)
+	}
+}
+
+func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
+	client, ok := s.Connections[peer]
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.NewView(ctx, msg)
+	if err != nil {
+		log.Printf("[Node: %s] Error sending NewView to %s: %v", s.NodeId, peer, err)
+	}
+}
+
+func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
+	s.Mu.RLock()
+	v := request.View
+	log.Printf("[Node %s] Received NewView from %s for v=%d", s.NodeId, request.ReplicaId, v)
+
+	if v < s.CurrentView || (v == s.CurrentView && s.State != ViewChanging) {
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("invalid new view message")
+	}
+
+	peers := s.Peers
+	f := s.F
+	myNodeId := s.NodeId
+	myPrivateKey := s.PrivateKey
+	s.Mu.RUnlock()
+
+	expectedPrimary := peers[int(v)%len(peers)]
+	if request.ReplicaId != expectedPrimary {
+		return nil, fmt.Errorf("wrong primary for new view")
+	}
+
+	primaryPubKey, ok := s.PublicKeys[expectedPrimary]
+	if !ok {
+		return nil, fmt.Errorf("unknown primary")
+	}
+	if !utils.VerifyNewView(request, primaryPubKey) {
+		return nil, fmt.Errorf("invalid new view signature")
+	}
+	requiredVotes := 2*f + 1
+	if len(request.ViewChangeRequests) < requiredVotes {
+		return nil, fmt.Errorf("insufficient view change proofs")
+	}
+
+	calculatedDigest := utils.HashReproposalSet(request.ReproposalSet)
+	if !bytes.Equal(calculatedDigest, request.GetOsetDigest()) {
+		return nil, fmt.Errorf("invalid o-set digest, re-proposals mismatch")
+	}
+
+	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
+
+	collectorAddr := peers[int(v)%len(peers)]
+
+	for _, pp := range request.ReproposalSet {
+		if !utils.VerifyPrePrepare(pp, primaryPubKey) {
+			log.Printf("[Node %s] Invalid PrePrepare signature in NewView for n=%d", myNodeId, pp.SequenceNumber)
+			continue
+		}
+
+		entry, ok := s.getLogEntry(pp.SequenceNumber)
+		if ok && entry.State >= Committed {
+			continue
+		}
+
+		log.Printf("[Node %s] Installing re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+		newEntry.State = PrePrepared
+		newEntry.PrePrepare = pp
+		s.setLogEntry(pp.SequenceNumber, newEntry)
+
+		prepareMessage := &proto.PrepareRequest{
+			View:           pp.View,
+			SequenceNumber: pp.SequenceNumber,
+			Digest:         pp.Digest,
+			ReplicaId:      myNodeId,
+		}
+		sig, err := utils.SignPrepare(prepareMessage, myPrivateKey)
+		if err != nil {
+			log.Printf("[Node %s] Failed to sign Prepare for re-proposal n=%d: %v", myNodeId, pp.SequenceNumber, err)
+			continue
+		}
+		prepareMessage.Signature = sig
+
+		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
+
+	}
+
+	s.Mu.Lock()
+	s.stopNewViewTimer()
+	if myNodeId == expectedPrimary {
+		s.State = Primary
+	} else {
+		s.State = Backup
+	}
+	s.CurrentView = v
+	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
+	s.Mu.Unlock()
+
+	s.Mu.Lock()
+	if len(s.Pending) > 0 && s.State == Backup {
+		s.startRequestTimer()
+	}
+	s.Mu.Unlock()
+
+	return &emptypb.Empty{}, nil
+
+}

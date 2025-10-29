@@ -4,6 +4,7 @@ import (
 	"crypto/rsa"
 	"pbft/proto"
 	"sync"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -14,6 +15,7 @@ type RequestState int
 const (
 	Backup ServerState = iota
 	Primary
+	ViewChanging
 	Dead
 	Starting
 )
@@ -49,6 +51,8 @@ func (s ServerState) String() string {
 		return "Backup"
 	case Primary:
 		return "Primary"
+	case ViewChanging:
+		return "ViewChanging"
 	case Dead:
 		return "Dead"
 	case Starting:
@@ -77,6 +81,11 @@ type VoteCollector struct {
 	mu           sync.Mutex
 	prepareVotes map[string]*proto.PrepareRequest
 	commitVotes  map[string]*proto.CommitRequest
+}
+
+type ViewChangeCollector struct {
+	mu    sync.Mutex
+	votes map[string]*proto.ViewChangeRequest
 }
 
 type PbftServer struct {
@@ -116,4 +125,13 @@ type PbftServer struct {
 
 	DebugLog     []string
 	DebugNewView []string
+
+	ViewChangeCollectorsMu sync.RWMutex
+	ViewChangeCollectors   map[int64]*ViewChangeCollector
+
+	requestTimer   *time.Timer
+	RequestTimeout time.Duration
+
+	newViewTimer   *time.Timer
+	NewViewTimeout time.Duration
 }

@@ -74,6 +74,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.PrepareCollectorsMu.Lock()
 	s.CommitCollectorsMu.Lock()
 	s.ExecMu.Lock()
+	s.ViewChangeCollectorsMu.Lock()
 
 	s.CurrentView = 0
 	s.SequenceNumber = 0
@@ -85,6 +86,16 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.Pending = make(map[int64]*pb.Request)
 	s.ClientLastReply = make(map[string]int64)
 
+	s.ViewChangeCollectors = make(map[int64]*ViewChangeCollector)
+	if s.requestTimer != nil {
+		s.requestTimer.Stop()
+		s.requestTimer = nil
+	}
+	if s.newViewTimer != nil {
+		s.newViewTimer.Stop()
+		s.newViewTimer = nil
+	}
+
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
 
@@ -95,6 +106,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 		s.State = Backup
 	}
 
+	s.ViewChangeCollectorsMu.Unlock()
 	s.ExecMu.Unlock()
 	s.CommitCollectorsMu.Unlock()
 	s.PrepareCollectorsMu.Unlock()

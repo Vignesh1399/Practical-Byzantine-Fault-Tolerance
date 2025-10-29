@@ -12,6 +12,7 @@ import (
 	"pbft/proto"
 	"pbft/utils"
 	"syscall"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -61,25 +62,28 @@ func main() {
 	}
 
 	ps := &core.PbftServer{
-		RedisClient:       rdb,
-		NodeId:            nodeId,
-		Port:              int64(*port),
-		Peers:             peers,
-		F:                 f,
-		PrivateKey:        privateKey,
-		PublicKeys:        publicKeyMap,
-		ClientConn:        make(map[string]proto.ClientListenerClient),
-		ClientLastReply:   make(map[string]int64),
-		PrepareCollectors: make(map[int64]*core.VoteCollector),
-		CommitCollectors:  make(map[int64]*core.VoteCollector),
-		Pending:           make(map[int64]*proto.Request),
-		Connections:       make(map[string]proto.PbftClient),
-		DebugLog:          make([]string, 0),
-		DebugNewView:      make([]string, 0),
-		ClientAddress:     clientAddress,
-		LastExecSeq:       0,
-		CurrentView:       0,
-		Log:               make(map[int64]*core.PbftLogEntry),
+		RedisClient:          rdb,
+		NodeId:               nodeId,
+		Port:                 int64(*port),
+		Peers:                peers,
+		F:                    f,
+		PrivateKey:           privateKey,
+		PublicKeys:           publicKeyMap,
+		ClientConn:           make(map[string]proto.ClientListenerClient),
+		ClientLastReply:      make(map[string]int64),
+		PrepareCollectors:    make(map[int64]*core.VoteCollector),
+		CommitCollectors:     make(map[int64]*core.VoteCollector),
+		Pending:              make(map[int64]*proto.Request),
+		Connections:          make(map[string]proto.PbftClient),
+		DebugLog:             make([]string, 0),
+		DebugNewView:         make([]string, 0),
+		ClientAddress:        clientAddress,
+		LastExecSeq:          0,
+		CurrentView:          0,
+		Log:                  make(map[int64]*core.PbftLogEntry),
+		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
+		RequestTimeout:       2 * time.Second,
+		NewViewTimeout:       2 * time.Second,
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {
