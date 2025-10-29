@@ -81,6 +81,12 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 	v := request.View
 	log.Printf("[Node %s] Received ViewChange from %s for v=%d (My View: %d, State: %s)", s.NodeId, request.ReplicaId, v, s.CurrentView, s.State)
 
+	if IsDead(s.State) {
+		nodeId := s.NodeId
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("node %s is dead", nodeId)
+	}
+
 	if v < s.CurrentView {
 		s.Mu.Unlock()
 		return nil, fmt.Errorf("old view change msg")
@@ -187,7 +193,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 
 	maxS := maxPreparedS
 	s.LogMu.RLock()
-	for n, _ := range s.Log {
+	for n := range s.Log {
 		if n > maxS {
 			maxS = n
 		}
@@ -273,6 +279,12 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	s.Mu.RLock()
 	v := request.View
 	log.Printf("[Node %s] Received NewView from %s for v=%d", s.NodeId, request.ReplicaId, v)
+
+	if IsDead(s.State) {
+		nodeId := s.NodeId
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("node %s is dead", nodeId)
+	}
 
 	if v < s.CurrentView || (v == s.CurrentView && s.State != ViewChanging) {
 		s.Mu.RUnlock()
