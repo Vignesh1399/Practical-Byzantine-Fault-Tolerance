@@ -122,3 +122,34 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	log.Printf("[Node %s] State and DB reset complete. Now %s.", s.NodeId, s.State)
 	return &emptypb.Empty{}, nil
 }
+
+func (s *PbftServer) KillRessurrect(ctx context.Context, request *pb.KillRessurrectRequest) (*emptypb.Empty, error) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	if request.GetAlive() && s.State == Dead {
+		log.Printf("[Node: %s] Ressurecting node\n", s.NodeId)
+		s.State = Backup
+	} else if request.GetAlive() && s.State != Dead {
+		log.Printf("[Node: %s] Node is already alive\n", s.NodeId)
+	} else {
+		log.Printf("[Node: %s] Killing node\n", s.NodeId)
+		s.State = Dead
+		s.stopRequestTimer()
+		s.stopNewViewTimer()
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) KillLeader(ctx context.Context, request *pb.KillLeaderRequest) (*pb.KillLeaderResponse, error) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	if s.State == Primary {
+		log.Printf("[Node: %s] Killing leader node\n", s.NodeId)
+		s.State = Dead
+		s.stopNewViewTimer()
+		s.stopRequestTimer()
+		return &pb.KillLeaderResponse{}, nil
+	}
+	log.Printf("[Node: %s] Node is not the leader, cannot kill\n", s.NodeId)
+	return &pb.KillLeaderResponse{}, fmt.Errorf("node is not the leader, cannot kill")
+}
