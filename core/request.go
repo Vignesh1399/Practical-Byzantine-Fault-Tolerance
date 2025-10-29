@@ -17,6 +17,10 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("node %s is dead", s.NodeId)
 	}
+	if s.State == ViewChanging {
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("node is in view changing state")
+	}
 	if s.State != Primary {
 		s.Mu.RUnlock()
 		s.Mu.Lock()
