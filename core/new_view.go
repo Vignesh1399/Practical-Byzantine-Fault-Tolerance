@@ -320,9 +320,6 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 
 	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
-	s.Mu.Lock()
-	s.stopRequestTimer()
-	s.Mu.Unlock()
 
 	collectorAddr := peers[int(v)%len(peers)]
 
@@ -368,6 +365,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 	s.CurrentView = v
 	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
+	s.stopNewViewTimer()
 	s.Mu.Unlock()
 
 	s.Mu.Lock()
