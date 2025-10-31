@@ -220,9 +220,11 @@ func (s *PbftServer) tryExecutePending() {
 		s.LogMu.Unlock()
 
 		s.Mu.Lock()
+		log.Printf("[Node %s] COMMIT Stopping request timer after execution.", s.NodeId)
 		s.stopRequestTimer()
 		if len(s.Pending) > 0 && s.State == Backup {
 			s.startRequestTimer()
+			log.Printf("[Node %s] COMMIT Starting request timer due to pending requests.", s.NodeId)
 		}
 		s.Mu.Unlock()
 

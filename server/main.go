@@ -87,8 +87,8 @@ func main() {
 		CurrentView:          0,
 		Log:                  make(map[int64]*core.PbftLogEntry),
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
-		RequestTimeout:       2*time.Second + time.Duration(r.Intn(timeoutArg))*time.Millisecond,
-		NewViewTimeout:       4*time.Second + time.Duration(r.Intn(500))*time.Millisecond,
+		RequestTimeout:       6*time.Second + time.Duration(r.Intn(timeoutArg))*time.Millisecond,
+		NewViewTimeout:       2*time.Second + time.Duration(3*idx)*time.Second,
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {

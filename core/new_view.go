@@ -15,7 +15,9 @@ import (
 func (s *PbftServer) startViewChange() {
 	s.Mu.Lock()
 
+	log.Printf("[Node %s] In startView change stop request timer", s.NodeId)
 	s.stopRequestTimer()
+	log.Printf("[Node %s] In startView change stop new view timer", s.NodeId)
 	s.stopNewViewTimer()
 
 	targetView := s.CurrentView + 1
@@ -67,7 +69,7 @@ func (s *PbftServer) broadcastViewChange(peer string, msg *proto.ViewChangeReque
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
 	_, err := client.ViewChange(ctx, msg)
@@ -146,6 +148,7 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 	if totalVotes == requiredVotes {
 		log.Printf("[Node %s] Got ViewChange quorum (2f+1) for v=%d", myNodeId, v)
 		s.Mu.Lock()
+		log.Printf("[Node %s] Starting new-view timer for v=%d", myNodeId, v)
 		s.startNewViewTimer(v)
 		s.Mu.Unlock()
 
@@ -266,7 +269,7 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
 	_, err := client.NewView(ctx, msg)
@@ -320,6 +323,12 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 
 	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
+	s.Mu.Lock()
+	log.Printf("[Node %s] NEW-VIEW Stopping new view timer", s.NodeId)
+	s.stopNewViewTimer()
+	log.Printf("[Node %s] NEW-VIEW Stopping request timer", s.NodeId)
+	s.stopRequestTimer()
+	s.Mu.Unlock()
 
 	collectorAddr := peers[int(v)%len(peers)]
 
@@ -365,14 +374,14 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 	s.CurrentView = v
 	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
-	s.stopNewViewTimer()
 	s.Mu.Unlock()
 
-	s.Mu.Lock()
-	if len(s.Pending) > 0 && s.State == Backup {
-		s.startRequestTimer()
-	}
-	s.Mu.Unlock()
+	// s.Mu.Lock()
+	// if len(s.Pending) > 0 && s.State == Backup {
+	// 	log.Printf("[Node %s] NEW-VIEW Starting request timer due to pending requests.", s.NodeId)
+	// 	s.startRequestTimer()
+	// }
+	// s.Mu.Unlock()
 
 	return &emptypb.Empty{}, nil
 

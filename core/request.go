@@ -25,6 +25,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		s.Mu.RUnlock()
 		s.Mu.Lock()
 		if s.requestTimer == nil {
+			log.Printf("[Node %s] ClientRequest: Starting request timer due to ClientRequest in Backup state.", s.NodeId)
 			s.startRequestTimer()
 		}
 		s.Mu.Unlock()
