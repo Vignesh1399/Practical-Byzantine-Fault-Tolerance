@@ -72,6 +72,11 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		return nil, fmt.Errorf("digest mismatch")
 	}
 	if entry.State >= Committed {
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
 

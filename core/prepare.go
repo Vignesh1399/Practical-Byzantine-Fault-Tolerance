@@ -57,6 +57,11 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		return nil, fmt.Errorf("digest not matching")
 	}
 	if entry.State >= Prepared {
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
 	collector := s.getOrCreatePrepareCollector(n)
