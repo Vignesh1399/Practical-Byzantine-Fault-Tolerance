@@ -60,8 +60,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 
 	_, exists := s.getLogEntry(request.SequenceNumber)
 	if exists {
-		log.Printf("[Node: %s] Already received PrePrepare for (v=%d, n=%d)",
-			myNodeId, request.View, request.SequenceNumber)
+		log.Printf("[Node: %s] Already received PrePrepare for (v=%d, n=%d)", myNodeId, request.View, request.SequenceNumber)
 		return &emptypb.Empty{}, nil
 	}
 
