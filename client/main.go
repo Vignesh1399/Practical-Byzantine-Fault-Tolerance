@@ -251,27 +251,27 @@ func configureNodes(nodes map[int]bool) {
 			continue
 		}
 		defer conn.Close()
-		// paxosClient := proto.NewPbftClient(conn)
-		// ctx := context.Background()
-		// if nodes[i] {
-		// 	//log.Printf("Resurrecting node n%d\n", i)
-		// 	_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-		// 		Alive: true,
-		// 	})
-		// 	if err != nil {
-		// 		log.Println("Could not resurrect node", i, "error", err)
-		// 		continue
-		// 	}
-		// } else {
-		// 	//log.Printf("Killing node n%d\n", i)
-		// 	_, err := paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-		// 		Alive: false,
-		// 	})
-		// 	if err != nil {
-		// 		log.Println("Could not kill node", i, "error", err)
-		// 		continue
-		// 	}
-		// }
+		pbftClient := proto.NewPbftClient(conn)
+		ctx := context.Background()
+		if nodes[i] {
+			//log.Printf("Resurrecting node n%d\n", i)
+			_, err := pbftClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+				Alive: true,
+			})
+			if err != nil {
+				log.Println("Could not resurrect node", i, "error", err)
+				continue
+			}
+		} else {
+			//log.Printf("Killing node n%d\n", i)
+			_, err := pbftClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+				Alive: false,
+			})
+			if err != nil {
+				log.Println("Could not kill node", i, "error", err)
+				continue
+			}
+		}
 	}
 }
 
@@ -309,7 +309,7 @@ func examineNodes(nodes []string) {
 		case "6":
 			utils.CallKillLeader(nodes)
 		case "7":
-			fmt.Print("Enter node number to resurrect (1-5): ")
+			fmt.Print("Enter node number to resurrect (1-7): ")
 			nodeInput, _ := reader.ReadString('\n')
 			nodeInput = strings.TrimSpace(nodeInput)
 			nodeNum, err := strconv.Atoi(nodeInput)
@@ -323,11 +323,11 @@ func examineNodes(nodes []string) {
 				continue
 			}
 			defer conn.Close()
-			// paxosClient := proto.NewPbftClient(conn)
-			// ctx := context.Background()
-			// _, err = paxosClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
-			// 	Alive: true,
-			// })
+			pbftClient := proto.NewPbftClient(conn)
+			ctx := context.Background()
+			_, err = pbftClient.KillRessurrect(ctx, &proto.KillRessurrectRequest{
+				Alive: true,
+			})
 			if err != nil {
 				log.Println("Could not resurrect node", nodeNum, "error", err)
 				continue
@@ -408,7 +408,7 @@ func main() {
 	for _, id := range allClientIDs {
 		clientServer.Clients[id] = &ClientInstance{
 			Id:              id,
-			Timeout:         3 * time.Second,
+			Timeout:         time.Second,
 			PrivateKey:      clientKeys[id],
 			PendingRequests: make(map[int64]chan *proto.Reply),
 		}
