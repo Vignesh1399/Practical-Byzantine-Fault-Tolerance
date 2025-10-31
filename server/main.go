@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"math/rand"
 	"net"
 	"os"
 	"os/signal"
@@ -50,8 +49,6 @@ func main() {
 	numNodes := len(peers)
 	f := (numNodes - 1) / 3
 	log.Printf("Starting Linear PBFT Node %s. N=%d, f=%d\n", nodeId, numNodes, f)
-	idx := *port % 10
-	timeoutArg := idx * 100
 
 	publicKeyMap := make(map[string]*rsa.PublicKey)
 	for _, id := range append(peers, clientIDs...) {
@@ -63,8 +60,6 @@ func main() {
 		publicKeyMap[id] = publicKey
 		log.Printf("Loaded public key %s", path)
 	}
-
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	ps := &core.PbftServer{
 		RedisClient:          rdb,
@@ -87,8 +82,8 @@ func main() {
 		CurrentView:          0,
 		Log:                  make(map[int64]*core.PbftLogEntry),
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
-		RequestTimeout:       6*time.Second + time.Duration(r.Intn(timeoutArg))*time.Millisecond,
-		NewViewTimeout:       2*time.Second + time.Duration(3*idx)*time.Second,
+		RequestTimeout:       time.Second + 500*time.Millisecond,
+		NewViewTimeout:       time.Second + 500*time.Millisecond,
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {
