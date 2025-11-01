@@ -57,7 +57,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	}
 	if !bytes.Equal(entry.Digest, request.Digest) {
 		// print entry and request log
-		log.Printf("[Node: %s] Digest mismatch for n=%d. Entry: %+v, Request: %+v", s.NodeId, n, entry, request)
+		log.Printf("[Node: %s] Digest mismatch for n=%d. Entry Digest: %+v, Request Digest: %+v", s.NodeId, n, entry, request)
 
 		return nil, fmt.Errorf("digest not matching")
 	}

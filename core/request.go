@@ -8,6 +8,7 @@ import (
 	"pbft/utils"
 	"time"
 
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -91,6 +92,50 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		}
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
+	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) ReadClientRequest(ctx context.Context, request *proto.Request) (*emptypb.Empty, error) {
+	var message string
+	var result bool = false
+	s.Mu.RLock()
+	if IsDead(s.State) || s.State == ViewChanging {
+		s.Mu.RUnlock()
+		message = fmt.Sprintf("node %s is not in a stable state (%s)", s.NodeId, s.State)
+		go s.sendReplyToClient(request, result, message)
+		return &emptypb.Empty{}, nil
+	}
+
+	log.Printf("[Node %s] Received ReadClientRequest from %s (ts: %d)\n", s.NodeId, request.ClientId, request.Timestamp)
+	clientPubKey, ok := s.PublicKeys[request.ClientId]
+	if !ok {
+		s.Mu.RUnlock()
+		message = fmt.Sprintf("unknown client ID: %s", request.ClientId)
+		go s.sendReplyToClient(request, result, message)
+		return &emptypb.Empty{}, nil
+	}
+
+	if !utils.VerifyRequest(request, clientPubKey) {
+		s.Mu.RUnlock()
+		message = "invalid client signature"
+		go s.sendReplyToClient(request, result, message)
+		return &emptypb.Empty{}, nil
+	}
+	s.Mu.RUnlock()
+
+	balanceStr, err := s.RedisClient.Get(ctx, request.GetTransaction().FromClientId).Result()
+	if err == redis.Nil {
+		balanceStr = "10"
+		message = balanceStr
+		result = true
+	} else if err != nil {
+		message = fmt.Sprintf("internal DB error: %v", err)
+	} else {
+		message = balanceStr
+		result = true
+	}
+
+	go s.sendReplyToClient(request, result, message)
 	return &emptypb.Empty{}, nil
 }
 

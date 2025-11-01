@@ -56,6 +56,16 @@ func parseTransactionString(txString string) (TransactionInfo, error) {
 			amount: 0,
 		}, nil
 	}
+	reRead := regexp.MustCompile(`^\s*\(([^,)]+)\)\s*$`)
+	readMatches := reRead.FindStringSubmatch(txString)
+	if len(readMatches) == 2 {
+		log.Printf("Parsed read-only request for: %s", readMatches[1])
+		return TransactionInfo{
+			fromId: strings.TrimSpace(readMatches[1]),
+			toId:   "READ_ONLY",
+			amount: 0,
+		}, nil
+	}
 	re := regexp.MustCompile(`\(([^,]+),([^,]+),([^)]+)\)`)
 	matches := re.FindStringSubmatch(txString)
 	if len(matches) != 4 {
@@ -133,6 +143,7 @@ func SubmitTransaction(
 	amount int64,
 	timestamp int64,
 	f int,
+	read bool,
 ) error {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
 	tx := &proto.Transaction{FromClientId: client.Id, ToClientId: toId, Amount: amount}
@@ -160,12 +171,17 @@ func SubmitTransaction(
 		client.Mu.Unlock()
 	}()
 
-	_, err = pbftClient.ClientRequest(ctx, request)
+	if !read {
+		_, err = pbftClient.ClientRequest(ctx, request)
+	} else {
+		_, err = pbftClient.ReadClientRequest(ctx, request)
+	}
 	if err != nil {
 		return fmt.Errorf("client %s, failed to submit transaction: %w", client.Id, err)
 	}
 
 	replies := make(map[string]bool)
+	replyMessages := make(map[string]int)
 	neededReplies := 2*f + 1
 
 	timeoutCtx, cancel := context.WithTimeout(context.Background(), client.Timeout)
@@ -177,12 +193,28 @@ func SubmitTransaction(
 			if !r.Result {
 				continue
 			}
-			replies[r.ReplicaId] = true
+			replies[r.ReplicaId] = r.Result
+			replyMessages[r.Message]++
 		case <-timeoutCtx.Done():
 			return fmt.Errorf("client %s timeout waiting for %d replies(got %d)", client.Id, neededReplies, len(replies))
 
 		}
 	}
+	// check if atleast 2f+1 reply message are same comparing all messages in reply Messages map
+	if read {
+		foundQuorum := false
+		for _, count := range replyMessages {
+			if count >= neededReplies {
+				foundQuorum = true
+				break
+			}
+		}
+
+		if !foundQuorum {
+			return fmt.Errorf("client %s could not get a quorum of matching replies (ts: %d)", client.Id, timestamp)
+		}
+	}
+
 	log.Printf("[Client %s] Transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
 	return nil
 }
@@ -215,6 +247,8 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 				index := 0
 				success := false
 				timestamp := getUniqueTimestamp()
+				tries := 0
+				log.Printf("Client %s is submitting transaction: %s -> %s, Amount: %d, Timestamp: %d\n", client.Id, tx.fromId, tx.toId, tx.amount, timestamp)
 				for !success {
 					conn, err := utils.Connect(nodes[index])
 					if err != nil {
@@ -224,7 +258,11 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 					}
 					pbftClient := proto.NewPbftClient(conn)
 					ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-					err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f)
+					if tx.toId == "READ_ONLY" {
+						err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, tries <= 6)
+					} else {
+						err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+					}
 					conn.Close()
 					cancel()
 					if err != nil {
@@ -235,6 +273,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 						success = true
 					}
 					index = index % len(nodes)
+					tries += 1
 				}
 			}
 		})

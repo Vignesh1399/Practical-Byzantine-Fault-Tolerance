@@ -123,6 +123,7 @@ var ClientListener_ServiceDesc = grpc.ServiceDesc{
 
 const (
 	Pbft_ClientRequest_FullMethodName        = "/Pbft/ClientRequest"
+	Pbft_ReadClientRequest_FullMethodName    = "/Pbft/ReadClientRequest"
 	Pbft_PrePrepare_FullMethodName           = "/Pbft/PrePrepare"
 	Pbft_Prepare_FullMethodName              = "/Pbft/Prepare"
 	Pbft_Commit_FullMethodName               = "/Pbft/Commit"
@@ -144,6 +145,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type PbftClient interface {
 	ClientRequest(ctx context.Context, in *Request, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ReadClientRequest(ctx context.Context, in *Request, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrePrepare(ctx context.Context, in *PrePrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -172,6 +174,16 @@ func (c *pbftClient) ClientRequest(ctx context.Context, in *Request, opts ...grp
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, Pbft_ClientRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) ReadClientRequest(ctx context.Context, in *Request, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_ReadClientRequest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -323,6 +335,7 @@ func (c *pbftClient) ResetState(ctx context.Context, in *emptypb.Empty, opts ...
 // for forward compatibility.
 type PbftServer interface {
 	ClientRequest(context.Context, *Request) (*emptypb.Empty, error)
+	ReadClientRequest(context.Context, *Request) (*emptypb.Empty, error)
 	PrePrepare(context.Context, *PrePrepareRequest) (*emptypb.Empty, error)
 	Prepare(context.Context, *PrepareRequest) (*emptypb.Empty, error)
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
@@ -349,6 +362,9 @@ type UnimplementedPbftServer struct{}
 
 func (UnimplementedPbftServer) ClientRequest(context.Context, *Request) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ClientRequest not implemented")
+}
+func (UnimplementedPbftServer) ReadClientRequest(context.Context, *Request) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReadClientRequest not implemented")
 }
 func (UnimplementedPbftServer) PrePrepare(context.Context, *PrePrepareRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrePrepare not implemented")
@@ -427,6 +443,24 @@ func _Pbft_ClientRequest_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PbftServer).ClientRequest(ctx, req.(*Request))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_ReadClientRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Request)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).ReadClientRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_ReadClientRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).ReadClientRequest(ctx, req.(*Request))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -693,6 +727,10 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClientRequest",
 			Handler:    _Pbft_ClientRequest_Handler,
+		},
+		{
+			MethodName: "ReadClientRequest",
+			Handler:    _Pbft_ReadClientRequest_Handler,
 		},
 		{
 			MethodName: "PrePrepare",
