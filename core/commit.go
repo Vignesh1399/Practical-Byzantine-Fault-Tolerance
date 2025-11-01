@@ -86,7 +86,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	_, exists := collector.commitVotes[request.ReplicaId]
 	if exists {
 		collector.mu.Unlock()
-		return &emptypb.Empty{}, nil
+		return nil, fmt.Errorf("duplicate vote")
 	}
 	log.Printf("[Primary %s] Received Commit from %s for (v=%d, n=%d). Total commits: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.commitVotes))
 	collector.commitVotes[request.ReplicaId] = request
@@ -147,6 +147,11 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 	}
 	if entry.State >= Committed {
 		log.Printf("[Node %s] Already Committed for n=%d", myNodeId, n)
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
 		return nil
 	}
 	if !bytes.Equal(entry.Digest, cert.Digest) {

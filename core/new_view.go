@@ -139,6 +139,7 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 	}
 	collector.votes[request.ReplicaId] = request
 	totalVotes := len(collector.votes)
+	collector_votes := collector.votes
 	collector.mu.Unlock()
 
 	log.Printf("[Node %s] Collected %d ViewChange votes for v=%d", myNodeId, totalVotes, v)
@@ -153,7 +154,7 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 		s.Mu.Unlock()
 
 		if myNodeId == newPrimary {
-			go s.sendNewView(v, collector.votes)
+			go s.sendNewView(v, collector_votes)
 		}
 	}
 	return &emptypb.Empty{}, nil
@@ -195,13 +196,13 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 	}
 
 	maxS := maxPreparedS
-	s.LogMu.RLock()
-	for n := range s.Log {
-		if n > maxS {
-			maxS = n
-		}
-	}
-	s.LogMu.RUnlock()
+	// s.LogMu.RLock()
+	// for n := range s.Log {
+	// 	if n > maxS {
+	// 		maxS = n
+	// 	}
+	// }
+	// s.LogMu.RUnlock()
 
 	var reproposalSet []*proto.PrePrepareRequest
 
@@ -328,6 +329,13 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	s.stopNewViewTimer()
 	log.Printf("[Node %s] NEW-VIEW Stopping request timer", s.NodeId)
 	s.stopRequestTimer()
+	if myNodeId == expectedPrimary {
+		s.State = Primary
+	} else {
+		s.State = Backup
+	}
+	s.CurrentView = v
+	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
 	s.Mu.Unlock()
 
 	collectorAddr := peers[int(v)%len(peers)]
@@ -365,16 +373,6 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 
 	}
-
-	s.Mu.Lock()
-	if myNodeId == expectedPrimary {
-		s.State = Primary
-	} else {
-		s.State = Backup
-	}
-	s.CurrentView = v
-	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
-	s.Mu.Unlock()
 
 	// s.Mu.Lock()
 	// if len(s.Pending) > 0 && s.State == Backup {

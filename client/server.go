@@ -12,7 +12,7 @@ import (
 )
 
 func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
-	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v", reply.ClientId, reply.Timestamp, reply.Result)
+	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v, replica: %s", reply.ClientId, reply.Timestamp, reply.Result, reply.ReplicaId)
 
 	c.Mu.RLock()
 	client, clientExists := c.Clients[reply.ClientId]

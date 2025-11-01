@@ -34,10 +34,10 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 
 	lastReply, ok := s.ClientLastReply[request.ClientId]
 	if ok && request.Timestamp <= lastReply {
-		s.Mu.RUnlock()
 		log.Printf("[Primary %s] Rejecting duplicate request from client %s (ts: %d <= last: %d)", s.NodeId, request.ClientId, request.Timestamp, lastReply)
+		s.Mu.RUnlock()
 
-		go s.sendReplyToClient(request, false, "Duplicate or old timestamp")
+		go s.sendReplyToClient(request, true, "Duplicate or old timestamp")
 
 		return &emptypb.Empty{}, nil
 	}
@@ -46,6 +46,8 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	myPrivateKey := s.PrivateKey
 	peers := s.Peers
 	s.Mu.RUnlock()
+
+	log.Printf("[Primary %s] Received ClientRequest from %s (ts: %d)\n", myNodeID, request.ClientId, request.Timestamp)
 
 	clientPubKey, ok := s.PublicKeys[request.ClientId]
 	if !ok {

@@ -56,6 +56,9 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		return nil, fmt.Errorf("no log entry at %d", n)
 	}
 	if !bytes.Equal(entry.Digest, request.Digest) {
+		// print entry and request log
+		log.Printf("[Node: %s] Digest mismatch for n=%d. Entry: %+v, Request: %+v", s.NodeId, n, entry, request)
+
 		return nil, fmt.Errorf("digest not matching")
 	}
 	if entry.State >= Prepared {
