@@ -32,6 +32,8 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	//log.Println("Prepare grabbing lock")
 	//defer s.Mu.Unlock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
+		log.Printf("[Node: %s] Rejecting Prepare. State: %s, CurrentView: %d, RequestView: %d", s.NodeId, s.State, s.CurrentView, request.View)
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state or view")
 	}
 

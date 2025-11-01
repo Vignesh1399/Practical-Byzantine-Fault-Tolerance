@@ -90,7 +90,7 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 	}
 
 	if v < s.CurrentView {
-		s.Mu.Unlock()
+		s.Mu.RUnlock()
 		return nil, fmt.Errorf("old view change msg")
 	}
 	s.Mu.RUnlock()
@@ -338,10 +338,10 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			continue
 		}
 
-		entry, ok := s.getLogEntry(pp.SequenceNumber)
-		if ok && entry.State >= Committed {
-			continue
-		}
+		// entry, ok := s.getLogEntry(pp.SequenceNumber)
+		// if ok && entry.State >= Committed {
+		// 	continue
+		// }
 
 		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
 		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
