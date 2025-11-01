@@ -343,7 +343,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			continue
 		}
 
-		log.Printf("[Node %s] Installing re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
 		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
 		newEntry.State = PrePrepared
 		newEntry.PrePrepare = pp
