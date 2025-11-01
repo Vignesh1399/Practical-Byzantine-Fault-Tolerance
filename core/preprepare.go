@@ -80,6 +80,8 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	if s.State == Backup && s.requestTimer == nil {
 		s.startRequestTimer()
 	}
+	// update sequence number during reproposal, so that client requests can start after that.
+	s.SequenceNumber = max(s.SequenceNumber, request.SequenceNumber)
 	s.Mu.Unlock()
 
 	s.Mu.RLock()
