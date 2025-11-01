@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math/rand"
 	pb "pbft/proto"
 	"time"
 
@@ -88,8 +87,6 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.Pending = make(map[int64]*pb.Request)
 	s.ClientLastReply = make(map[string]int64)
 
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-
 	s.ViewChangeCollectors = make(map[int64]*ViewChangeCollector)
 	if s.requestTimer != nil {
 		s.requestTimer.Stop()
@@ -100,8 +97,8 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 		s.newViewTimer = nil
 	}
 
-	s.RequestTimeout = 2*time.Second + time.Duration(r.Intn(500))*time.Millisecond
-	s.NewViewTimeout = 4*time.Second + time.Duration(r.Intn(500))*time.Millisecond
+	s.RequestTimeout = time.Second + 500*time.Millisecond
+	s.NewViewTimeout = time.Second + 500*time.Millisecond
 
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
