@@ -111,6 +111,8 @@ message PrintStatusResponse {
 
 service Pbft {
   rpc ClientRequest(Request) returns (google.protobuf.Empty) {}
+  rpc ReadClientRequest(Request) returns (google.protobuf.Empty) {}
+
   rpc PrePrepare(PrePrepareRequest) returns (google.protobuf.Empty) {}
   rpc Prepare(PrepareRequest) returns (google.protobuf.Empty) {}
   rpc Commit(CommitRequest) returns (google.protobuf.Empty) {}

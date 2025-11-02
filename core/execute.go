@@ -11,6 +11,40 @@ import (
 )
 
 func (s *PbftServer) executeTransaction(ctx context.Context, seq int64, request *proto.Request) (bool, string, error) {
+	s.Mu.RLock()
+	myNodeId := s.NodeId
+	s.Mu.RUnlock()
+	if request.GetTransaction().GetToClientId() == "READ_ONLY" {
+		log.Printf("[Node: %s] Executing read-request (fallback) for seq %d, client %s", myNodeId, seq, request.Transaction.FromClientId)
+
+		idempotencyKey := fmt.Sprintf("tx_id:%s_%d", request.GetClientId(), request.GetTimestamp())
+		_, err := s.RedisClient.Get(ctx, idempotencyKey).Result()
+		if err == nil {
+			log.Printf("[Node: %s] Detected duplicate read transaction for seq %d", myNodeId, seq)
+			return true, "Duplicate read transaction", nil
+		}
+
+		fromClient := request.Transaction.FromClientId
+		balanceStr, err := s.RedisClient.Get(ctx, fromClient).Result()
+		if err != nil && err != redis.Nil {
+			return false, "Internal DB error", fmt.Errorf("failed get balance %s: %v", fromClient, err)
+		}
+		if err == redis.Nil {
+			balanceStr = "10" // Default
+		}
+
+		pipe := s.RedisClient.TxPipeline()
+		pipe.Set(ctx, idempotencyKey, "done", 0)
+		pipe.Set(ctx, "last_seq", seq, 0)
+		_, err = pipe.Exec(ctx)
+		if err != nil {
+			return false, "Internal DB transaction error", fmt.Errorf("failed redis transaction: %v", err)
+		}
+
+		return true, balanceStr, nil
+	}
+
+	log.Printf("[Node: %s] Executing request for seq %d, client %s", myNodeId, seq, request.Transaction.FromClientId)
 	idempotencyKey := fmt.Sprintf("tx_id:%s_%d", request.GetClientId(), request.GetTimestamp())
 	_, err := s.RedisClient.Get(ctx, idempotencyKey).Result()
 	if err == nil {
