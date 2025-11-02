@@ -40,6 +40,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 
 	currentView := s.CurrentView
 	peers := s.Peers
+	f := s.F
 	myNodeId := s.NodeId
 	s.Mu.RUnlock()
 
@@ -58,7 +59,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		return nil, fmt.Errorf("digests mismatch")
 	}
 
-	_, exists := s.getLogEntry(request.SequenceNumber)
+	existingEntry, exists := s.getLogEntry(request.SequenceNumber)
 	if exists {
 		log.Printf("[Node: %s] Already received PrePrepare for (v=%d, n=%d)", myNodeId, request.View, request.SequenceNumber)
 		s.Mu.Lock()
@@ -66,6 +67,47 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 			s.stopRequestTimer()
 		}
 		s.Mu.Unlock()
+
+		// If already PrePrepared or beyond, check if we can proceed to Prepared state
+		// The Prepare and Commit handlers will handle subsequent stages
+		s.LogMu.RLock()
+		entryState := existingEntry.State
+		s.LogMu.RUnlock()
+
+		if entryState >= PrePrepared {
+			// Check if we have enough Prepares to move to Prepared state
+			collector := s.getOrCreatePrepareCollector(request.SequenceNumber)
+			collector.mu.Lock()
+			totalPrepares := len(collector.prepareVotes)
+			collector.mu.Unlock()
+
+			requiredPrepares := len(peers) - f - 1
+			if totalPrepares >= requiredPrepares {
+				// We have enough prepares, check if we need to broadcast Prepare cert
+				s.LogMu.Lock()
+				if existingEntry.State == PrePrepared && existingEntry.PrepareCert == nil {
+					s.LogMu.Unlock()
+					log.Printf("[Node %s] Already PrePrepared for (v=%d, n=%d) with enough Prepares, triggering Prepare cert broadcast", myNodeId, request.View, request.SequenceNumber)
+					collector.mu.Lock()
+					cert := &proto.PrepareCertificate{
+						View:           request.View,
+						SequenceNumber: request.SequenceNumber,
+						Digest:         existingEntry.Digest,
+					}
+					for _, vote := range collector.prepareVotes {
+						cert.PrepareRequests = append(cert.PrepareRequests, vote)
+					}
+					collector.mu.Unlock()
+
+					for _, peerAddr := range peers {
+						go s.broadcastPrepareCert(peerAddr, cert)
+					}
+				} else {
+					s.LogMu.Unlock()
+				}
+			}
+		}
+
 		return &emptypb.Empty{}, nil
 	}
 

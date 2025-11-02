@@ -324,11 +324,33 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 
 	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
+
+	// Calculate max reproposal sequence number Before changing state, preven conflict with client requests
+	maxReproposalSeq := int64(0)
+	for _, pp := range request.ReproposalSet {
+		if pp.SequenceNumber > maxReproposalSeq {
+			maxReproposalSeq = pp.SequenceNumber
+		}
+	}
+
 	s.Mu.Lock()
 	log.Printf("[Node %s] NEW-VIEW Stopping new view timer", s.NodeId)
 	s.stopNewViewTimer()
 	log.Printf("[Node %s] NEW-VIEW Stopping request timer", s.NodeId)
 	s.stopRequestTimer()
+
+	// Update SequenceNumber Before changing state to Primary
+	// This ensures any new ClientRequest will get a sequence number higher than reproposals
+	// Also ensure SequenceNumber is at least LastExecSeq, already executed don't need reproposal
+	minSeqNumber := s.LastExecSeq
+	if maxReproposalSeq > minSeqNumber {
+		minSeqNumber = maxReproposalSeq
+	}
+	if minSeqNumber > s.SequenceNumber {
+		log.Printf("[Node %s] NEW-VIEW Updating SequenceNumber from %d to %d (LastExecSeq=%d, max reproposal=%d)", s.NodeId, s.SequenceNumber, minSeqNumber, s.LastExecSeq, maxReproposalSeq)
+		s.SequenceNumber = minSeqNumber
+	}
+
 	if myNodeId == expectedPrimary {
 		s.State = Primary
 	} else {
@@ -338,6 +360,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	log.Printf("[Node %s] Accepted NEW-VIEW for v=%d. State is now %s.", myNodeId, v, s.State)
 	s.Mu.Unlock()
 
+	// Now process reproposals - state is already set and SequenceNumber is updated
 	collectorAddr := peers[int(v)%len(peers)]
 
 	for _, pp := range request.ReproposalSet {
@@ -346,16 +369,55 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			continue
 		}
 
-		// entry, ok := s.getLogEntry(pp.SequenceNumber)
-		// if ok && entry.State >= Committed {
-		// 	continue
-		// }
+		// NOTE: We do NOT skip null requests or already-committed requests
+		// Committed requests must be reproposed so other nodes can catch up
+		entry, ok := s.getLogEntry(pp.SequenceNumber)
 
-		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
-		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-		newEntry.State = PrePrepared
-		newEntry.PrePrepare = pp
-		s.setLogEntry(pp.SequenceNumber, newEntry)
+		if ok {
+			s.LogMu.RLock()
+			entryState := entry.State
+			s.LogMu.RUnlock()
+
+			if entryState >= Committed {
+				// Already committed - update PrePrepare but don't reset state
+				// Clear certificates so new ones can be created for catchup
+				// This allows other nodes to catch up while preserving our committed state
+				log.Printf("[Node %s] Reproposal for n=%d already committed (state=%s), updating PrePrepare for catchup", myNodeId, pp.SequenceNumber, entryState)
+				s.LogMu.Lock()
+				entry.PrePrepare = pp
+				entry.View = pp.View
+				// Clear certificates so new Prepare/Commit certificates can be created for catchup
+				entry.PrepareCert = nil
+				entry.CommitCert = nil
+				if pp.Request != nil {
+					entry.Request = pp.Request
+				}
+				s.LogMu.Unlock()
+			} else {
+				// Not committed yet - update entry and set to PrePrepared
+				log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d), current state=%s", myNodeId, pp.View, pp.SequenceNumber, entryState)
+				s.LogMu.Lock()
+				entry.State = PrePrepared
+				entry.PrePrepare = pp
+				entry.View = pp.View
+				entry.Digest = pp.Digest
+				// Clear certificates for reproposal in new view
+				entry.PrepareCert = nil
+				entry.CommitCert = nil
+				if pp.Request != nil {
+					entry.Request = pp.Request
+				}
+				s.LogMu.Unlock()
+				log.Printf("[Node %s] Updated existing log entry for n=%d", myNodeId, pp.SequenceNumber)
+			}
+		} else {
+			// Create new log entry
+			log.Printf("[Node %s] Creating new re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+			newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+			newEntry.State = PrePrepared
+			newEntry.PrePrepare = pp
+			s.setLogEntry(pp.SequenceNumber, newEntry)
+		}
 
 		prepareMessage := &proto.PrepareRequest{
 			View:           pp.View,
@@ -371,15 +433,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		prepareMessage.Signature = sig
 
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
-
 	}
-
-	// s.Mu.Lock()
-	// if len(s.Pending) > 0 && s.State == Backup {
-	// 	log.Printf("[Node %s] NEW-VIEW Starting request timer due to pending requests.", s.NodeId)
-	// 	s.startRequestTimer()
-	// }
-	// s.Mu.Unlock()
 
 	return &emptypb.Empty{}, nil
 

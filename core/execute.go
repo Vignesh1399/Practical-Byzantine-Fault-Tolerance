@@ -14,6 +14,20 @@ func (s *PbftServer) executeTransaction(ctx context.Context, seq int64, request 
 	s.Mu.RLock()
 	myNodeId := s.NodeId
 	s.Mu.RUnlock()
+
+	// Handle null requests
+	// They must be executed (committed) so that execution can progress past these gaps
+	if request.ClientId == "null" {
+		log.Printf("[Node: %s] Executing null request for seq %d (filling gap)", myNodeId, seq)
+		pipe := s.RedisClient.TxPipeline()
+		pipe.Set(ctx, "last_seq", seq, 0)
+		_, err := pipe.Exec(ctx)
+		if err != nil {
+			return false, "Internal DB transaction error", fmt.Errorf("failed redis transaction for null request: %v", err)
+		}
+		return true, "Null request executed", nil
+	}
+
 	if request.GetTransaction().GetToClientId() == "READ_ONLY" {
 		log.Printf("[Node: %s] Executing read-request (fallback) for seq %d, client %s", myNodeId, seq, request.Transaction.FromClientId)
 

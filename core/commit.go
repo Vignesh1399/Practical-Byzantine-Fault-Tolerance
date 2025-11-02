@@ -71,22 +71,63 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	if !bytes.Equal(entry.Digest, request.Digest) {
 		return nil, fmt.Errorf("digest mismatch")
 	}
-	if entry.State >= Committed {
+
+	// Always collect the Commit vote first (even if already Committed) for catchup
+	collector := s.getOrCreateCommitCollector(n)
+	collector.mu.Lock()
+	_, exists := collector.commitVotes[request.ReplicaId]
+	if exists {
+		collector.mu.Unlock()
+		// Already voted, but check if we need to broadcast for catchup
+		s.LogMu.RLock()
+		entryState := entry.State
+		s.LogMu.RUnlock()
+
+		if entryState >= Committed {
+			// Need to check if we have enough votes to broadcast certificate for catchup
+			collector.mu.Lock()
+			totalVotes := len(collector.commitVotes)
+			collector.mu.Unlock()
+
+			requiredVotes := len(peers) - f
+			if totalVotes >= requiredVotes {
+				s.LogMu.Lock()
+				// For catchup, broadcast even if CommitCert exists but is for a different view
+				shouldBroadcast := entry.CommitCert == nil || entry.CommitCert.View != v
+				if shouldBroadcast {
+					collector.mu.Lock()
+					cert := &proto.CommitCertificate{
+						View:           v,
+						SequenceNumber: n,
+						Digest:         entry.Digest,
+					}
+					for _, vote := range collector.commitVotes {
+						cert.CommitRequests = append(cert.CommitRequests, vote)
+					}
+					collector.mu.Unlock()
+					entry.CommitCert = cert
+					s.LogMu.Unlock()
+					log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d) for already-committed entry. Broadcasting Certificate for catchup", s.NodeId, v, n)
+					for _, peerAddr := range peers {
+						go s.broadcastCommitCert(peerAddr, cert)
+					}
+				} else {
+					s.LogMu.Unlock()
+				}
+			}
+		}
+
+		// Trigger execution check even if already committed
 		s.Mu.Lock()
 		if s.requestTimer != nil {
 			s.stopRequestTimer()
 		}
 		s.Mu.Unlock()
+		s.ExecMu.Lock()
+		s.tryExecutePending()
+		s.ExecMu.Unlock()
+
 		return &emptypb.Empty{}, nil
-	}
-
-	collector := s.getOrCreateCommitCollector(n)
-
-	collector.mu.Lock()
-	_, exists := collector.commitVotes[request.ReplicaId]
-	if exists {
-		collector.mu.Unlock()
-		return nil, fmt.Errorf("duplicate vote")
 	}
 	log.Printf("[Primary %s] Received Commit from %s for (v=%d, n=%d). Total commits: %d\n", s.NodeId, request.ReplicaId, v, n, len(collector.commitVotes))
 	collector.commitVotes[request.ReplicaId] = request
@@ -97,6 +138,54 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	myNodeId := s.NodeId
 	s.Mu.RUnlock()
 
+	// If already Committed or beyond, check if we can execute and broadcast for catchup
+	if entry.State >= Committed {
+		// Check if we need to broadcast CommitCertificate for catchup (even if already Committed)
+		requiredVotes := len(peers) - f
+		if totalVotes >= requiredVotes {
+			s.LogMu.Lock()
+			// For catchup, broadcast even if CommitCert exists but is for a different view
+			// or if it doesn't exist at all
+			shouldBroadcast := entry.CommitCert == nil || entry.CommitCert.View != v
+			if shouldBroadcast {
+				// Create certificate for catchup purposes
+				collector.mu.Lock()
+				cert := &proto.CommitCertificate{
+					View:           v,
+					SequenceNumber: n,
+					Digest:         entry.Digest,
+				}
+				for _, vote := range collector.commitVotes {
+					cert.CommitRequests = append(cert.CommitRequests, vote)
+				}
+				collector.mu.Unlock()
+				entry.CommitCert = cert
+				s.LogMu.Unlock()
+
+				log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d) for already-committed entry. Broadcasting Certificate for catchup", myNodeId, v, n)
+				for _, peerAddr := range peers {
+					go s.broadcastCommitCert(peerAddr, cert)
+				}
+			} else {
+				s.LogMu.Unlock()
+			}
+		}
+
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
+
+		// Trigger execution check
+		s.ExecMu.Lock()
+		s.tryExecutePending()
+		s.ExecMu.Unlock()
+
+		return &emptypb.Empty{}, nil
+	}
+
+	// Normal case: entry not yet Committed
 	requiredVotes := len(peers) - f
 	if entry.State >= Prepared && totalVotes >= requiredVotes {
 		s.LogMu.Lock()
@@ -152,6 +241,10 @@ func (s *PbftServer) processCommitCert(cert *proto.CommitCertificate) error {
 			s.stopRequestTimer()
 		}
 		s.Mu.Unlock()
+		// Trigger execution check even if already committed
+		s.ExecMu.Lock()
+		s.tryExecutePending()
+		s.ExecMu.Unlock()
 		return nil
 	}
 	if !bytes.Equal(entry.Digest, cert.Digest) {
@@ -245,7 +338,10 @@ func (s *PbftServer) tryExecutePending() {
 
 		log.Printf("[Node %s] Executed request (v=%d, n=%d)", myNodeId, v, nextSeq)
 
-		go s.sendReplyToClient(entry.Request, result, message)
+		// Don't send replies for null requests - they're just placeholders
+		if entry.Request.ClientId != "null" {
+			go s.sendReplyToClient(entry.Request, result, message)
+		}
 	}
 }
 
