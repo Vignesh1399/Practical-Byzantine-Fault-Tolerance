@@ -12,25 +12,25 @@ import (
 )
 
 func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*emptypb.Empty, error) {
-	log.Printf("Client %s received reply for transaction at timestamp %d, result: %v, replica: %s", reply.ClientId, reply.Timestamp, reply.Result, reply.ReplicaId)
+	// log.Printf("Client %s received reply for transaction at timestamp %d, result: %v, replica: %s", reply.ClientId, reply.Timestamp, reply.Result, reply.ReplicaId)
 
 	c.Mu.RLock()
 	client, clientExists := c.Clients[reply.ClientId]
 	c.Mu.RUnlock()
 
 	if !clientExists {
-		log.Printf("[Client Listener] Received reply for unknown client %s. Dropping.", reply.ClientId)
+		// log.Printf("[Client Listener] Received reply for unknown client %s. Dropping.", reply.ClientId)
 		return &emptypb.Empty{}, nil
 	}
 
 	replicaPublicKey, ok := c.nodeKeys[reply.ReplicaId]
 	if !ok {
-		log.Printf("[Client %s] Received reply from unknown replica %s. Dropping.", client.Id, reply.ReplicaId)
+		// log.Printf("[Client %s] Received reply from unknown replica %s. Dropping.", client.Id, reply.ReplicaId)
 		return &emptypb.Empty{}, nil
 	}
 
 	if !utils.VerifyReply(reply, replicaPublicKey) {
-		log.Printf("[Client %s] Received invalid signature from replica %s. Dropping.", client.Id, reply.ReplicaId)
+		// log.Printf("[Client %s] Received invalid signature from replica %s. Dropping.", client.Id, reply.ReplicaId)
 		return &emptypb.Empty{}, nil
 	}
 
@@ -42,10 +42,10 @@ func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*empty
 		select {
 		case replyChan <- reply:
 		default:
-			log.Printf("[Client %s] Reply channel for ts %d is not ready. Dropping.", client.Id, reply.Timestamp)
+			// log.Printf("[Client %s] Reply channel for ts %d is not ready. Dropping.", client.Id, reply.Timestamp)
 		}
 	} else {
-		log.Printf("[Client %s] Received unexpected reply for ts %d. Dropping.", client.Id, reply.Timestamp)
+		// log.Printf("[Client %s] Received unexpected reply for ts %d. Dropping.", client.Id, reply.Timestamp)
 	}
 
 	return &emptypb.Empty{}, nil

@@ -215,7 +215,7 @@ func SubmitTransaction(
 		}
 	}
 
-	log.Printf("[Client %s] Transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
+	// log.Printf("[Client %s] Transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
 	return nil
 }
 
@@ -307,7 +307,7 @@ func SubmitReadOnlyToAllReplicas(
 		return fmt.Errorf("client %s could not get a quorum of matching replies (ts: %d)", client.Id, timestamp)
 	}
 
-	log.Printf("[Client %s] Read-only transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
+	//log.Printf("[Client %s] Read-only transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
 	return nil
 }
 
@@ -337,7 +337,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 			client := clientInstance
 			for _, tx := range clientTxs {
 				timestamp := getUniqueTimestamp()
-				log.Printf("Client %s is submitting transaction: %s -> %s, Amount: %d, Timestamp: %d\n", client.Id, tx.fromId, tx.toId, tx.amount, timestamp)
+				// log.Printf("Client %s is submitting transaction: %s -> %s, Amount: %d, Timestamp: %d\n", client.Id, tx.fromId, tx.toId, tx.amount, timestamp)
 
 				if tx.toId == "READ_ONLY" {
 					// For read-only requests, send to ALL replicas in parallel
@@ -345,7 +345,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 					if err != nil {
 						log.Printf("Read-only request failed for client %s: %v", client.Id, err)
 					} else {
-						log.Printf("Read-only request SUCCESS for client %s: %v", client.Id, tx.fromId)
+						// log.Printf("Read-only request SUCCESS for client %s: %v", client.Id, tx.fromId)
 						continue
 					}
 				}
