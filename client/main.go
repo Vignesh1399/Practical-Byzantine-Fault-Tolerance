@@ -444,7 +444,7 @@ func configureAttacks(byzantineNodes []int, attacks []string, allNodes []string)
 	crash := false
 	inDarkTargets := []string{}
 	timing := false
-	timingDelayMs := int64(50) // Default delay: 50ms (less than timeout)
+	timingDelayMs := int64(5) // Default delay: 5ms (less than timeout)
 	equivocation := false
 	equivocationNodes := []string{}
 
