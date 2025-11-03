@@ -83,6 +83,8 @@ func main() {
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
 		RequestTimeout:       time.Second + 500*time.Millisecond,
 		NewViewTimeout:       time.Second + 500*time.Millisecond,
+		InDark:               make(map[string]bool),
+		EquivocationNodes:    make([]string, 0),
 	}
 	primaryNode := ps.Peers[0]
 	if ps.NodeId == primaryNode {

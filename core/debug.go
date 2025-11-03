@@ -76,6 +76,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.CommitCollectorsMu.Lock()
 	s.ExecMu.Lock()
 	s.ViewChangeCollectorsMu.Lock()
+	s.AttackMu.Lock()
 
 	s.CurrentView = 0
 	s.SequenceNumber = 0
@@ -101,6 +102,17 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
+
+	// Reset attack configuration
+	s.InvalidSignature = false
+	s.Crash = false
+	s.InDark = make(map[string]bool)
+	s.Timing = false
+	s.TimingDelay = 0
+	s.Equivocation = false
+	s.EquivocationNodes = make([]string, 0)
+
+	s.AttackMu.Unlock()
 
 	// 3. Reset the node's initial state (Primary or Backup for View 0)
 	if s.NodeId == s.Peers[0] {
@@ -155,4 +167,33 @@ func (s *PbftServer) KillLeader(ctx context.Context, request *pb.KillLeaderReque
 	}
 	log.Printf("[Node: %s] Node is not the leader, cannot kill\n", s.NodeId)
 	return &pb.KillLeaderResponse{}, fmt.Errorf("node is not the leader, cannot kill")
+}
+
+func (s *PbftServer) ConfigureAttack(ctx context.Context, request *pb.ConfigureAttackRequest) (*emptypb.Empty, error) {
+	s.AttackMu.Lock()
+	defer s.AttackMu.Unlock()
+
+	s.InvalidSignature = request.GetInvalidSignature()
+	s.Crash = request.GetCrash()
+	s.Timing = request.GetTiming()
+	s.TimingDelay = time.Duration(request.GetTimingDelayMs()) * time.Millisecond
+	s.Equivocation = request.GetEquivocation()
+
+	// Reset InDark map
+	s.InDark = make(map[string]bool)
+	for _, target := range request.GetInDarkTargets() {
+		s.InDark[target] = true
+		log.Printf("[Node %s] In-dark attack: will avoid sending messages to %s", s.NodeId, target)
+	}
+
+	// Reset EquivocationNodes
+	s.EquivocationNodes = make([]string, 0)
+	for _, node := range request.GetEquivocationNodes() {
+		s.EquivocationNodes = append(s.EquivocationNodes, node)
+		log.Printf("[Node %s] Equivocation attack: will send seq n+1 to %s", s.NodeId, node)
+	}
+
+	log.Printf("[Node %s] Attack configuration updated: InvalidSignature=%v, Crash=%v, Timing=%v (delay=%v), Equivocation=%v, InDark=%v", s.NodeId, s.InvalidSignature, s.Crash, s.Timing, s.TimingDelay, s.Equivocation, len(s.InDark) > 0)
+
+	return &emptypb.Empty{}, nil
 }

@@ -108,6 +108,16 @@ message PrintStatusResponse {
   string status = 1; 
 }
 
+message ConfigureAttackRequest {
+  bool invalid_signature = 1;
+  bool crash = 2;
+  repeated string in_dark_targets = 3;
+  bool timing = 4;
+  int64 timing_delay_ms = 5;
+  bool equivocation = 6;
+  repeated string equivocation_nodes = 7;
+}
+
 
 service Pbft {
   rpc ClientRequest(Request) returns (google.protobuf.Empty) {}
@@ -129,4 +139,5 @@ service Pbft {
   rpc PrintStatus(PrintStatusRequest) returns (PrintStatusResponse);
   rpc PrintView(PrintLogRequest) returns (PrintLogResponse);
   rpc ResetState(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc ConfigureAttack(ConfigureAttackRequest) returns (google.protobuf.Empty);
 }

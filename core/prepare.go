@@ -104,7 +104,19 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting PrepareCertificate", myNodeId, v, n)
+
+		// Attack: Crash - Primary doesn't broadcast PrepareCertificate
+		if s.shouldCrash() {
+			log.Printf("[Primary %s] ATTACK: Crash - not broadcasting PrepareCertificate", myNodeId)
+			return &emptypb.Empty{}, nil
+		}
+
 		for _, peerAddr := range peers {
+			// Attack: In-Dark - don't send to certain nodes
+			if !s.shouldSendToInDark(peerAddr) {
+				log.Printf("[Primary %s] ATTACK: InDark - not broadcasting PrepareCert to %s", myNodeId, peerAddr)
+				continue
+			}
 			go s.broadcastPrepareCert(peerAddr, cert)
 		}
 	}
@@ -177,6 +189,12 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 
 	log.Printf("[Node %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
+	// Attack: Crash - Backup doesn't send Commit vote
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not sending Commit vote", myNodeId)
+		return &emptypb.Empty{}, nil
+	}
+
 	// SIMPLIFIED: Always send Commit vote
 	commitMessage := &proto.CommitRequest{
 		View:           v,
@@ -184,13 +202,27 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		Digest:         commitDigest,
 		ReplicaId:      myNodeId,
 	}
-	sig, err := utils.SignCommit(commitMessage, myPrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sign Commit: %w", err)
+
+	// Attack: Invalid Signature
+	if s.shouldInvalidSignature() {
+		commitMessage.Signature = []byte("invalid_signature")
+		log.Printf("[Node %s] ATTACK: InvalidSignature - sending invalid Commit signature", myNodeId)
+	} else {
+		sig, err := utils.SignCommit(commitMessage, myPrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to sign Commit: %w", err)
+		}
+		commitMessage.Signature = sig
 	}
-	commitMessage.Signature = sig
 
 	collectorAddr := peers[int(v)%len(peers)]
+
+	// Attack: In-Dark - don't send to certain nodes
+	if !s.shouldSendToInDark(collectorAddr) {
+		log.Printf("[Node %s] ATTACK: InDark - not sending Commit to %s", myNodeId, collectorAddr)
+		return &emptypb.Empty{}, nil
+	}
+
 	go s.sendCommitToCollector(collectorAddr, commitMessage)
 
 	return &emptypb.Empty{}, nil

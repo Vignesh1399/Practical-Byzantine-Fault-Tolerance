@@ -133,4 +133,14 @@ type PbftServer struct {
 
 	newViewTimer   *time.Timer
 	NewViewTimeout time.Duration
+
+	// Byzantine attack configuration
+	AttackMu          sync.RWMutex
+	InvalidSignature  bool
+	Crash             bool
+	InDark            map[string]bool
+	Timing            bool
+	TimingDelay       time.Duration
+	Equivocation      bool
+	EquivocationNodes []string
 }

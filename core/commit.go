@@ -117,7 +117,19 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting CommitCertificate", myNodeId, v, n)
+
+		// Attack: Crash - Primary doesn't broadcast CommitCertificate
+		if s.shouldCrash() {
+			log.Printf("[Primary %s] ATTACK: Crash - not broadcasting CommitCertificate", myNodeId)
+			return &emptypb.Empty{}, nil
+		}
+
 		for _, peerAddr := range peers {
+			// Attack: In-Dark - don't send to certain nodes
+			if !s.shouldSendToInDark(peerAddr) {
+				log.Printf("[Primary %s] ATTACK: InDark - not broadcasting CommitCert to %s", myNodeId, peerAddr)
+				continue
+			}
 			go s.broadcastCommitCert(peerAddr, cert)
 		}
 	}

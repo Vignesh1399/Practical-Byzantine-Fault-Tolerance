@@ -59,6 +59,11 @@ func (s *PbftServer) startViewChange() {
 
 	// Broadcast to all peers
 	for _, peer := range peers {
+		// Attack: In-Dark - don't send to certain nodes
+		if !s.shouldSendToInDark(peer) {
+			log.Printf("[Node %s] ATTACK: InDark - not sending ViewChange to %s", myNodeId, peer)
+			continue
+		}
 		go s.broadcastViewChange(peer, viewChangeMsg)
 	}
 
@@ -154,6 +159,11 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 		s.Mu.Unlock()
 
 		if myNodeId == newPrimary {
+			// Attack: Crash - Primary doesn't send NewView message
+			if s.shouldCrash() {
+				log.Printf("[Node %s] ATTACK: Crash - not sending NewView message", myNodeId)
+				return &emptypb.Empty{}, nil
+			}
 			go s.sendNewView(v, collector_votes)
 		}
 	}
@@ -261,6 +271,11 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 	s.Mu.Unlock()
 
 	for _, peer := range peers {
+		// Attack: In-Dark - don't send to certain nodes
+		if !s.shouldSendToInDark(peer) {
+			log.Printf("[Primary %s] ATTACK: InDark - not sending NewView to %s", myNodeId, peer)
+			continue
+		}
 		go s.sendNewViewToPeer(peer, newViewMsg)
 	}
 }

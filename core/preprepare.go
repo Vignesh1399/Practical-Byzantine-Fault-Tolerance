@@ -76,6 +76,12 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	myPrivateKey := s.PrivateKey
 	s.Mu.RUnlock()
 
+	// Attack: Crash - Backup doesn't send Prepare messages
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not sending Prepare message", myNodeId)
+		return &emptypb.Empty{}, nil
+	}
+
 	// SIMPLIFIED: Always send Prepare vote
 	prepareMessage := &proto.PrepareRequest{
 		View:           request.View,
@@ -83,13 +89,27 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		Digest:         request.Digest,
 		ReplicaId:      myNodeId,
 	}
-	sig, err := utils.SignPrepare(prepareMessage, myPrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sign Prepare: %w", err)
+
+	// Attack: Invalid Signature
+	if s.shouldInvalidSignature() {
+		prepareMessage.Signature = []byte("invalid_signature")
+		log.Printf("[Node %s] ATTACK: InvalidSignature - sending invalid Prepare signature", myNodeId)
+	} else {
+		sig, err := utils.SignPrepare(prepareMessage, myPrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to sign Prepare: %w", err)
+		}
+		prepareMessage.Signature = sig
 	}
-	prepareMessage.Signature = sig
 
 	collectorAddr := peers[int(request.View)%len(peers)]
+
+	// Attack: In-Dark - don't send to certain nodes
+	if !s.shouldSendToInDark(collectorAddr) {
+		log.Printf("[Node %s] ATTACK: InDark - not sending Prepare to %s", myNodeId, collectorAddr)
+		return &emptypb.Empty{}, nil
+	}
+
 	go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	log.Printf("[Node: %s] Sending prepare to %s", myNodeId, collectorAddr)
 

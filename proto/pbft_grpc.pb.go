@@ -138,6 +138,7 @@ const (
 	Pbft_PrintStatus_FullMethodName          = "/Pbft/PrintStatus"
 	Pbft_PrintView_FullMethodName            = "/Pbft/PrintView"
 	Pbft_ResetState_FullMethodName           = "/Pbft/ResetState"
+	Pbft_ConfigureAttack_FullMethodName      = "/Pbft/ConfigureAttack"
 )
 
 // PbftClient is the client API for Pbft service.
@@ -160,6 +161,7 @@ type PbftClient interface {
 	PrintStatus(ctx context.Context, in *PrintStatusRequest, opts ...grpc.CallOption) (*PrintStatusResponse, error)
 	PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
 	ResetState(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ConfigureAttack(ctx context.Context, in *ConfigureAttackRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type pbftClient struct {
@@ -330,6 +332,16 @@ func (c *pbftClient) ResetState(ctx context.Context, in *emptypb.Empty, opts ...
 	return out, nil
 }
 
+func (c *pbftClient) ConfigureAttack(ctx context.Context, in *ConfigureAttackRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_ConfigureAttack_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PbftServer is the server API for Pbft service.
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
@@ -350,6 +362,7 @@ type PbftServer interface {
 	PrintStatus(context.Context, *PrintStatusRequest) (*PrintStatusResponse, error)
 	PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
 	ResetState(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	ConfigureAttack(context.Context, *ConfigureAttackRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPbftServer()
 }
 
@@ -407,6 +420,9 @@ func (UnimplementedPbftServer) PrintView(context.Context, *PrintLogRequest) (*Pr
 }
 func (UnimplementedPbftServer) ResetState(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ResetState not implemented")
+}
+func (UnimplementedPbftServer) ConfigureAttack(context.Context, *ConfigureAttackRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfigureAttack not implemented")
 }
 func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
 func (UnimplementedPbftServer) testEmbeddedByValue()              {}
@@ -717,6 +733,24 @@ func _Pbft_ResetState_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Pbft_ConfigureAttack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigureAttackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).ConfigureAttack(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_ConfigureAttack_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).ConfigureAttack(ctx, req.(*ConfigureAttackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Pbft_ServiceDesc is the grpc.ServiceDesc for Pbft service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -787,6 +821,10 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResetState",
 			Handler:    _Pbft_ResetState_Handler,
+		},
+		{
+			MethodName: "ConfigureAttack",
+			Handler:    _Pbft_ConfigureAttack_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

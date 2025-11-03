@@ -67,29 +67,78 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	s.Mu.Unlock()
 
 	log.Printf("[Primary %s] Received ClientRequest. Assigning (v=%d, n=%d)\n", myNodeID, v, n)
+
+	// Attack: Crash - Primary doesn't send PrePrepare messages
+	if s.shouldCrash() {
+		log.Printf("[Primary %s] ATTACK: Crash - not sending PrePrepare messages", myNodeID)
+		return &emptypb.Empty{}, nil
+	}
+
+	// Attack: Timing - delay sending messages
+	if s.shouldDelayTiming() {
+		delay := s.getTimingDelay()
+		log.Printf("[Primary %s] ATTACK: Timing - delaying PrePrepare by %v", myNodeID, delay)
+		time.Sleep(delay)
+	}
+
 	entry := NewPbftLogEntry(n, v, request, requestDigest)
 	entry.State = PrePrepared
-	//s.Log[n] = entry
 
-	prePrepareMessage := &proto.PrePrepareRequest{
+	// Create the standard PrePrepare for log entry (sequence n)
+	prePrepareForLog := &proto.PrePrepareRequest{
 		View:           v,
 		SequenceNumber: n,
 		Digest:         requestDigest,
 		Request:        request,
 	}
-	sig, err := utils.SignPrePrepare(prePrepareMessage, myPrivateKey)
+
+	// Sign normally for log entry (even if we'll send invalid signatures to peers)
+	sig, err := utils.SignPrePrepare(prePrepareForLog, myPrivateKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign PrePrepare: %w", err)
 	}
-	prePrepareMessage.Signature = sig
-	entry.PrePrepare = prePrepareMessage
+	prePrepareForLog.Signature = sig
+	entry.PrePrepare = prePrepareForLog
 
 	s.setLogEntry(n, entry)
 
+	// Send PrePrepare to all backups
 	for _, peerAddr := range peers {
 		if peerAddr == s.NodeId {
 			continue
 		}
+		// Attack: In-Dark - don't send to certain nodes
+		if !s.shouldSendToInDark(peerAddr) {
+			log.Printf("[Primary %s] ATTACK: InDark - not sending PrePrepare to %s", myNodeID, peerAddr)
+			continue
+		}
+
+		// Attack: Equivocation - send different sequence numbers to different nodes
+		equivocationSeq := n
+		if s.shouldEquivocate(peerAddr) {
+			equivocationSeq = n + 1
+		}
+
+		prePrepareMessage := &proto.PrePrepareRequest{
+			View:           v,
+			SequenceNumber: equivocationSeq,
+			Digest:         requestDigest,
+			Request:        request,
+		}
+
+		// Attack: Invalid Signature
+		if s.shouldInvalidSignature() {
+			prePrepareMessage.Signature = []byte("invalid_signature")
+			log.Printf("[Primary %s] ATTACK: InvalidSignature - sending invalid signature to %s", myNodeID, peerAddr)
+		} else {
+			sig, err := utils.SignPrePrepare(prePrepareMessage, myPrivateKey)
+			if err != nil {
+				log.Printf("[Primary %s] Failed to sign PrePrepare: %v", myNodeID, err)
+				continue
+			}
+			prePrepareMessage.Signature = sig
+		}
+
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
 	return &emptypb.Empty{}, nil
@@ -140,6 +189,12 @@ func (s *PbftServer) ReadClientRequest(ctx context.Context, request *proto.Reque
 }
 
 func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool, message string) {
+	// Attack: Crash - don't send reply messages (for read-only requests)
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not sending reply to client %s", s.NodeId, request.ClientId)
+		return
+	}
+
 	clientConnection, ok := s.ClientConn[s.ClientAddress]
 	if !ok {
 		log.Printf("Client connection not found for address: %s", s.ClientAddress)
