@@ -73,7 +73,6 @@ func main() {
 		ClientLastReply:      make(map[string]int64),
 		PrepareCollectors:    make(map[int64]*core.VoteCollector),
 		CommitCollectors:     make(map[int64]*core.VoteCollector),
-		Pending:              make(map[int64]*proto.Request),
 		Connections:          make(map[string]proto.PbftClient),
 		DebugLog:             make([]string, 0),
 		DebugNewView:         make([]string, 0),

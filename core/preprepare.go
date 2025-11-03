@@ -29,8 +29,6 @@ func (s *PbftServer) sendPrePrepare(peer string, request *proto.PrePrepareReques
 
 func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRequest) (*emptypb.Empty, error) {
 	s.Mu.RLock()
-	//log.Println("PrePrepare grabbing lock")
-
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting PrePrepare. State: %s, CurrentView: %d, RequestView: %d",
 			s.NodeId, s.State, s.CurrentView, request.View)
@@ -40,7 +38,6 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 
 	currentView := s.CurrentView
 	peers := s.Peers
-	f := s.F
 	myNodeId := s.NodeId
 	s.Mu.RUnlock()
 
@@ -59,58 +56,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		return nil, fmt.Errorf("digests mismatch")
 	}
 
-	existingEntry, exists := s.getLogEntry(request.SequenceNumber)
-	if exists {
-		log.Printf("[Node: %s] Already received PrePrepare for (v=%d, n=%d)", myNodeId, request.View, request.SequenceNumber)
-		s.Mu.Lock()
-		if s.requestTimer != nil {
-			s.stopRequestTimer()
-		}
-		s.Mu.Unlock()
-
-		// If already PrePrepared or beyond, check if we can proceed to Prepared state
-		// The Prepare and Commit handlers will handle subsequent stages
-		s.LogMu.RLock()
-		entryState := existingEntry.State
-		s.LogMu.RUnlock()
-
-		if entryState >= PrePrepared {
-			// Check if we have enough Prepares to move to Prepared state
-			collector := s.getOrCreatePrepareCollector(request.SequenceNumber)
-			collector.mu.Lock()
-			totalPrepares := len(collector.prepareVotes)
-			collector.mu.Unlock()
-
-			requiredPrepares := len(peers) - f - 1
-			if totalPrepares >= requiredPrepares {
-				// We have enough prepares, check if we need to broadcast Prepare cert
-				s.LogMu.Lock()
-				if existingEntry.State == PrePrepared && existingEntry.PrepareCert == nil {
-					s.LogMu.Unlock()
-					log.Printf("[Node %s] Already PrePrepared for (v=%d, n=%d) with enough Prepares, triggering Prepare cert broadcast", myNodeId, request.View, request.SequenceNumber)
-					collector.mu.Lock()
-					cert := &proto.PrepareCertificate{
-						View:           request.View,
-						SequenceNumber: request.SequenceNumber,
-						Digest:         existingEntry.Digest,
-					}
-					for _, vote := range collector.prepareVotes {
-						cert.PrepareRequests = append(cert.PrepareRequests, vote)
-					}
-					collector.mu.Unlock()
-
-					for _, peerAddr := range peers {
-						go s.broadcastPrepareCert(peerAddr, cert)
-					}
-				} else {
-					s.LogMu.Unlock()
-				}
-			}
-		}
-
-		return &emptypb.Empty{}, nil
-	}
-
+	// SIMPLIFIED: Always create/overwrite entry
 	entry := NewPbftLogEntry(request.SequenceNumber, request.View, request.Request, request.Digest)
 	entry.State = PrePrepared
 	entry.PrePrepare = request
@@ -122,7 +68,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	if s.State == Backup && s.requestTimer == nil {
 		s.startRequestTimer()
 	}
-	// update sequence number during reproposal, so that client requests can start after that.
+	// Update sequence number during reproposal
 	s.SequenceNumber = max(s.SequenceNumber, request.SequenceNumber)
 	s.Mu.Unlock()
 
@@ -130,6 +76,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	myPrivateKey := s.PrivateKey
 	s.Mu.RUnlock()
 
+	// SIMPLIFIED: Always send Prepare vote
 	prepareMessage := &proto.PrepareRequest{
 		View:           request.View,
 		SequenceNumber: request.SequenceNumber,
@@ -143,10 +90,8 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	prepareMessage.Signature = sig
 
 	collectorAddr := peers[int(request.View)%len(peers)]
-
 	go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	log.Printf("[Node: %s] Sending prepare to %s", myNodeId, collectorAddr)
 
-	//log.Println("PrePrepare releasing lock")
 	return &emptypb.Empty{}, nil
 }

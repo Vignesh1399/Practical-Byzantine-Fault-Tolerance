@@ -121,7 +121,6 @@ type PbftServer struct {
 
 	ExecMu      sync.Mutex
 	LastExecSeq int64
-	Pending     map[int64]*proto.Request
 
 	DebugLog     []string
 	DebugNewView []string

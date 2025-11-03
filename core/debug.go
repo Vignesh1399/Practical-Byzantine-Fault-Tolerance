@@ -84,7 +84,6 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.Log = make(map[int64]*PbftLogEntry)
 	s.PrepareCollectors = make(map[int64]*VoteCollector)
 	s.CommitCollectors = make(map[int64]*VoteCollector)
-	s.Pending = make(map[int64]*pb.Request)
 	s.ClientLastReply = make(map[string]int64)
 
 	s.ViewChangeCollectors = make(map[int64]*ViewChangeCollector)

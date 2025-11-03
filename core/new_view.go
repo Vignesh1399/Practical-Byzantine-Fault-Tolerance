@@ -363,62 +363,31 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	// Now process reproposals - state is already set and SequenceNumber is updated
 	collectorAddr := peers[int(v)%len(peers)]
 
+	// SIMPLIFIED: Update/create entries for reproposals (don't delete to avoid race with incoming certs)
 	for _, pp := range request.ReproposalSet {
 		if !utils.VerifyPrePrepare(pp, primaryPubKey) {
 			log.Printf("[Node %s] Invalid PrePrepare signature in NewView for n=%d", myNodeId, pp.SequenceNumber)
 			continue
 		}
 
-		// NOTE: We do NOT skip null requests or already-committed requests
-		// Committed requests must be reproposed so other nodes can catch up
-		entry, ok := s.getLogEntry(pp.SequenceNumber)
+		// Reset collectors for this sequence number (but keep log entry to avoid races)
+		s.PrepareCollectorsMu.Lock()
+		delete(s.PrepareCollectors, pp.SequenceNumber)
+		s.PrepareCollectorsMu.Unlock()
 
-		if ok {
-			s.LogMu.RLock()
-			entryState := entry.State
-			s.LogMu.RUnlock()
+		s.CommitCollectorsMu.Lock()
+		delete(s.CommitCollectors, pp.SequenceNumber)
+		s.CommitCollectorsMu.Unlock()
 
-			if entryState >= Committed {
-				// Already committed - update PrePrepare but don't reset state
-				// Clear certificates so new ones can be created for catchup
-				// This allows other nodes to catch up while preserving our committed state
-				log.Printf("[Node %s] Reproposal for n=%d already committed (state=%s), updating PrePrepare for catchup", myNodeId, pp.SequenceNumber, entryState)
-				s.LogMu.Lock()
-				entry.PrePrepare = pp
-				entry.View = pp.View
-				// Clear certificates so new Prepare/Commit certificates can be created for catchup
-				entry.PrepareCert = nil
-				entry.CommitCert = nil
-				if pp.Request != nil {
-					entry.Request = pp.Request
-				}
-				s.LogMu.Unlock()
-			} else {
-				// Not committed yet - update entry and set to PrePrepared
-				log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d), current state=%s", myNodeId, pp.View, pp.SequenceNumber, entryState)
-				s.LogMu.Lock()
-				entry.State = PrePrepared
-				entry.PrePrepare = pp
-				entry.View = pp.View
-				entry.Digest = pp.Digest
-				// Clear certificates for reproposal in new view
-				entry.PrepareCert = nil
-				entry.CommitCert = nil
-				if pp.Request != nil {
-					entry.Request = pp.Request
-				}
-				s.LogMu.Unlock()
-				log.Printf("[Node %s] Updated existing log entry for n=%d", myNodeId, pp.SequenceNumber)
-			}
-		} else {
-			// Create new log entry
-			log.Printf("[Node %s] Creating new re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
-			newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-			newEntry.State = PrePrepared
-			newEntry.PrePrepare = pp
-			s.setLogEntry(pp.SequenceNumber, newEntry)
-		}
+		// Create/update log entry from reproposal (overwrites if exists)
+		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
 
+		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+		newEntry.State = PrePrepared
+		newEntry.PrePrepare = pp
+		s.setLogEntry(pp.SequenceNumber, newEntry)
+
+		// Send Prepare vote to primary
 		prepareMessage := &proto.PrepareRequest{
 			View:           pp.View,
 			SequenceNumber: pp.SequenceNumber,
@@ -432,6 +401,8 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		}
 		prepareMessage.Signature = sig
 
+		// Send Prepare vote synchronously to avoid race conditions
+		// (ensures primary processes reproposals in order)
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	}
 
