@@ -135,13 +135,14 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		}
 
 		// Attack: Equivocation - send different sequence numbers to different nodes
-		s.Mu.RLock()
-		equivocationSeq := s.SequenceNumber
+		equivocationSeq := n
 		if s.shouldEquivocate(peerAddr) {
 			equivocationSeq += 1
 			maxSequenceNumber = max(maxSequenceNumber, equivocationSeq)
+			s.Mu.Lock()
+			s.SequenceNumber = max(s.SequenceNumber, maxSequenceNumber)
+			s.Mu.Unlock()
 		}
-		s.Mu.RUnlock()
 
 		prePrepareMessage := &proto.PrePrepareRequest{
 			View:           v,
@@ -165,9 +166,6 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
-	s.Mu.Lock()
-	s.SequenceNumber = max(s.SequenceNumber, maxSequenceNumber)
-	s.Mu.Unlock()
 	return &emptypb.Empty{}, nil
 }
 
