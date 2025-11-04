@@ -68,12 +68,6 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 
 	log.Printf("[Primary %s] Received ClientRequest. Assigning (v=%d, n=%d)\n", myNodeID, v, n)
 
-	// Attack: Crash - Primary doesn't send PrePrepare messages
-	if s.shouldCrash() {
-		log.Printf("[Primary %s] ATTACK: Crash - not sending PrePrepare messages", myNodeID)
-		return &emptypb.Empty{}, nil
-	}
-
 	// Attack: Timing - delay sending messages
 	if s.shouldDelayTiming() {
 		delay := s.getTimingDelay()
@@ -103,6 +97,9 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	s.setLogEntry(n, entry)
 
 	// Send PrePrepare to all backups
+	s.Mu.RLock()
+	maxSequenceNumber := s.SequenceNumber
+	s.Mu.RUnlock()
 	for _, peerAddr := range peers {
 		if peerAddr == s.NodeId {
 			continue
@@ -117,6 +114,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		equivocationSeq := n
 		if s.shouldEquivocate(peerAddr) {
 			equivocationSeq = n + 1
+			maxSequenceNumber = max(maxSequenceNumber, equivocationSeq)
 		}
 
 		prePrepareMessage := &proto.PrePrepareRequest{
@@ -141,6 +139,9 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
+	s.Mu.Lock()
+	s.SequenceNumber = maxSequenceNumber
+	s.Mu.Unlock()
 	return &emptypb.Empty{}, nil
 }
 
@@ -189,7 +190,7 @@ func (s *PbftServer) ReadClientRequest(ctx context.Context, request *proto.Reque
 }
 
 func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool, message string) {
-	// Attack: Crash - don't send reply messages (for read-only requests)
+	// Attack: Crash - Don't send reply messages to clients (for read-only requests)
 	if s.shouldCrash() {
 		log.Printf("[Node %s] ATTACK: Crash - not sending reply to client %s", s.NodeId, request.ClientId)
 		return

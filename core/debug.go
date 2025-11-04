@@ -115,6 +115,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.AttackMu.Unlock()
 
 	// 3. Reset the node's initial state (Primary or Backup for View 0)
+	// This also resurrects the node if it was dead due to crash attack
 	if s.NodeId == s.Peers[0] {
 		s.State = Primary
 	} else {
@@ -172,9 +173,7 @@ func (s *PbftServer) KillLeader(ctx context.Context, request *pb.KillLeaderReque
 func (s *PbftServer) ConfigureAttack(ctx context.Context, request *pb.ConfigureAttackRequest) (*emptypb.Empty, error) {
 	s.AttackMu.Lock()
 	defer s.AttackMu.Unlock()
-
 	s.InvalidSignature = request.GetInvalidSignature()
-	s.Crash = request.GetCrash()
 	s.Timing = request.GetTiming()
 	s.TimingDelay = time.Duration(request.GetTimingDelayMs()) * time.Millisecond
 	s.Equivocation = request.GetEquivocation()
@@ -192,8 +191,9 @@ func (s *PbftServer) ConfigureAttack(ctx context.Context, request *pb.ConfigureA
 		s.EquivocationNodes = append(s.EquivocationNodes, node)
 		log.Printf("[Node %s] Equivocation attack: will send seq n+1 to %s", s.NodeId, node)
 	}
+	s.Crash = request.GetCrash() // Store the crash setting
 
-	log.Printf("[Node %s] Attack configuration updated: InvalidSignature=%v, Crash=%v, Timing=%v (delay=%v), Equivocation=%v, InDark=%v", s.NodeId, s.InvalidSignature, s.Crash, s.Timing, s.TimingDelay, s.Equivocation, len(s.InDark) > 0)
+	log.Printf("[Node %s] Attack configuration updated: InvalidSignature=%v, Crash=%v, Timing=%v (delay=%v), Equivocation=%v, InDark=%v", s.NodeId, s.InvalidSignature, request.GetCrash(), s.Timing, s.TimingDelay, s.Equivocation, len(s.InDark) > 0)
 
 	return &emptypb.Empty{}, nil
 }

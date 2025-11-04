@@ -118,12 +118,6 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting CommitCertificate", myNodeId, v, n)
 
-		// Attack: Crash - Primary doesn't broadcast CommitCertificate
-		if s.shouldCrash() {
-			log.Printf("[Primary %s] ATTACK: Crash - not broadcasting CommitCertificate", myNodeId)
-			return &emptypb.Empty{}, nil
-		}
-
 		for _, peerAddr := range peers {
 			// Attack: In-Dark - don't send to certain nodes
 			if !s.shouldSendToInDark(peerAddr) {
@@ -186,13 +180,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
-	// SIMPLIFIED: Always stop timer and trigger execution
-	s.Mu.Lock()
-	if s.requestTimer != nil {
-		s.stopRequestTimer()
-	}
-	s.Mu.Unlock()
-
+	// SIMPLIFIED: Trigger execution (timer will be stopped after execution)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()
@@ -235,7 +223,14 @@ func (s *PbftServer) tryExecutePending() {
 
 		log.Printf("[Node: %s] Executed seq %d. Result: %v, Message: %s", s.NodeId, nextSeq, result, message)
 
-		// Send reply to client (skip for null requests)
+		// Stop request timer after successful execution (shows progress)
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
+
+		// Send reply to client (skip for null requests) - only after execution
 		if request.ClientId != "null" {
 			go s.sendReplyToClient(request, result, message)
 		}

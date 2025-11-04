@@ -73,6 +73,12 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	// SIMPLIFIED: Check quorum and broadcast certificate (always broadcast if quorum reached)
 	requiredVotes := len(peers) - f - 1
 	if totalVotes >= requiredVotes {
+		// Attack: Crash - Primary doesn't change status to Prepared or broadcast PrepareCertificate
+		if s.shouldCrash() {
+			log.Printf("[Primary %s] ATTACK: Crash - not changing status to Prepared or broadcasting PrepareCertificate", myNodeId)
+			return &emptypb.Empty{}, nil
+		}
+
 		// Always create and broadcast certificate when quorum is reached
 		// Get entry digest (read-only check)
 		entryDigest := entry.Digest
@@ -104,12 +110,6 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting PrepareCertificate", myNodeId, v, n)
-
-		// Attack: Crash - Primary doesn't broadcast PrepareCertificate
-		if s.shouldCrash() {
-			log.Printf("[Primary %s] ATTACK: Crash - not broadcasting PrepareCertificate", myNodeId)
-			return &emptypb.Empty{}, nil
-		}
 
 		for _, peerAddr := range peers {
 			// Attack: In-Dark - don't send to certain nodes
@@ -182,18 +182,18 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		return nil, fmt.Errorf("entry digest changed during PrepareCert processing")
 	}
 	currentEntry.PrepareCert = cert
+	// Attack: Crash - Backup doesn't update status to Prepared or send Commit vote
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not updating status to Prepared or sending Commit vote (backup)", myNodeId)
+		s.LogMu.Unlock()
+		return &emptypb.Empty{}, nil
+	}
 	currentEntry.State = Prepared // Always set to Prepared when receiving certificate
 	// Save digest for use after releasing lock
 	commitDigest := currentEntry.Digest
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
-
-	// Attack: Crash - Backup doesn't send Commit vote
-	if s.shouldCrash() {
-		log.Printf("[Node %s] ATTACK: Crash - not sending Commit vote", myNodeId)
-		return &emptypb.Empty{}, nil
-	}
 
 	// SIMPLIFIED: Always send Commit vote
 	commitMessage := &proto.CommitRequest{

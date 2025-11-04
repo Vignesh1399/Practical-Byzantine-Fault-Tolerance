@@ -159,9 +159,9 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 		s.Mu.Unlock()
 
 		if myNodeId == newPrimary {
-			// Attack: Crash - Primary doesn't send NewView message
+			// Attack: Crash - Primary doesn't send NewView message during view change
 			if s.shouldCrash() {
-				log.Printf("[Node %s] ATTACK: Crash - not sending NewView message", myNodeId)
+				log.Printf("[Node %s] ATTACK: Crash - not sending NewView message (primary)", myNodeId)
 				return &emptypb.Empty{}, nil
 			}
 			go s.sendNewView(v, collector_votes)

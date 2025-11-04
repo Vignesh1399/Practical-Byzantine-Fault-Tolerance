@@ -21,7 +21,7 @@ do
 
   COMMAND="go run server/main.go --port=$CURRENT_PORT --redis_port=$CURRENT_REDIS_PORT"
 
-  echo "Launching instance #$(($i + 1)): $COMMAND --> logging to $LOG_FILE"
+  echo "Launching instance #$(($i)): $COMMAND --> logging to $LOG_FILE"
   nohup $COMMAND > "$LOG_FILE" 2>&1 &
 done
 
