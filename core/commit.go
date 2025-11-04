@@ -113,7 +113,12 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 			return nil, fmt.Errorf("entry digest changed")
 		}
 		currentEntry.CommitCert = cert
-		currentEntry.State = Committed
+		// Only update state if current state is less than Committed
+		if currentEntry.State < Committed {
+			currentEntry.State = Committed
+		} else if currentEntry.State > Committed {
+			log.Printf("[Primary %s] Commit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+		}
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting CommitCertificate", myNodeId, v, n)
@@ -175,7 +180,12 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		return nil, fmt.Errorf("entry digest changed during CommitCert processing")
 	}
 	currentEntry.CommitCert = cert
-	currentEntry.State = Committed // Always set to Committed when receiving certificate
+	// Only update state if current state is less than Committed
+	if currentEntry.State < Committed {
+		currentEntry.State = Committed
+	} else if currentEntry.State > Committed {
+		log.Printf("[Node %s] BroadcastCommitCert: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+	}
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
@@ -201,13 +211,12 @@ func (s *PbftServer) tryExecutePending() {
 
 		s.LogMu.RLock()
 		entryState := entry.State
-		s.LogMu.RUnlock()
 
 		if entryState < Committed {
+			s.LogMu.RUnlock()
 			return
 		}
 
-		s.LogMu.RLock()
 		request := entry.Request
 		s.LogMu.RUnlock()
 
@@ -220,6 +229,17 @@ func (s *PbftServer) tryExecutePending() {
 		s.Mu.Lock()
 		s.LastExecSeq = nextSeq
 		s.Mu.Unlock()
+
+		// Update log entry state to Executed (grab write lock to prevent race)
+		s.LogMu.Lock()
+		currentEntry, ok := s.Log[nextSeq]
+		if ok {
+			// Only update state if current state is less than Executed
+			if currentEntry.State < Executed {
+				currentEntry.State = Executed
+			}
+		}
+		s.LogMu.Unlock()
 
 		log.Printf("[Node: %s] Executed seq %d. Result: %v, Message: %s", s.NodeId, nextSeq, result, message)
 

@@ -99,10 +99,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		time.Sleep(delay)
 	}
 
-	entry := NewPbftLogEntry(n, v, request, requestDigest)
-	entry.State = PrePrepared
-
-	// Create the standard PrePrepare for log entry (sequence n)
+	// Create the standard PrePrepare for log entry (sequence n) - do this before acquiring lock
 	prePrepareForLog := &proto.PrePrepareRequest{
 		View:           v,
 		SequenceNumber: n,
@@ -116,9 +113,33 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		return nil, fmt.Errorf("failed to sign PrePrepare: %w", err)
 	}
 	prePrepareForLog.Signature = sig
-	entry.PrePrepare = prePrepareForLog
 
-	s.setLogEntry(n, entry)
+	// Check if entry already exists and preserve higher state (grab write lock to prevent race)
+	s.LogMu.Lock()
+	existingEntry, exists := s.Log[n]
+	if exists && existingEntry.State > PrePrepared {
+		// Don't downgrade state - entry already has higher state
+		log.Printf("[Primary %s] ClientRequest: Entry n=%d already has state %s, not downgrading to PrePrepared", myNodeID, n, existingEntry.State)
+		// Create new entry preserving existing state and certificates
+		entry := NewPbftLogEntry(n, v, request, requestDigest)
+		entry.State = existingEntry.State
+		entry.PrePrepare = prePrepareForLog
+		// Preserve existing certificates and other fields if they exist
+		if existingEntry.PrepareCert != nil {
+			entry.PrepareCert = existingEntry.PrepareCert
+		}
+		if existingEntry.CommitCert != nil {
+			entry.CommitCert = existingEntry.CommitCert
+		}
+		s.Log[n] = entry
+	} else {
+		// Create new entry with PrePrepared state
+		entry := NewPbftLogEntry(n, v, request, requestDigest)
+		entry.State = PrePrepared
+		entry.PrePrepare = prePrepareForLog
+		s.Log[n] = entry
+	}
+	s.LogMu.Unlock()
 
 	// Send PrePrepare to all backups
 	s.Mu.RLock()

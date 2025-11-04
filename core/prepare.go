@@ -188,7 +188,12 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		s.LogMu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
-	currentEntry.State = Prepared // Always set to Prepared when receiving certificate
+	// Only update state if current state is less than Prepared
+	if currentEntry.State < Prepared {
+		currentEntry.State = Prepared
+	} else if currentEntry.State > Prepared {
+		log.Printf("[Node %s] BroadcastPrepareCert: Entry n=%d already has state %s, not downgrading to Prepared", myNodeId, n, currentEntry.State)
+	}
 	// Save digest for use after releasing lock
 	commitDigest := currentEntry.Digest
 	s.LogMu.Unlock()

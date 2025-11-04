@@ -56,11 +56,40 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		return nil, fmt.Errorf("digests mismatch")
 	}
 
-	// SIMPLIFIED: Always create/overwrite entry
-	entry := NewPbftLogEntry(request.SequenceNumber, request.View, request.Request, request.Digest)
-	entry.State = PrePrepared
-	entry.PrePrepare = request
-	s.setLogEntry(request.SequenceNumber, entry)
+	// Check if entry already exists and preserve higher state (grab write lock to prevent race)
+	s.LogMu.Lock()
+	existingEntry, exists := s.Log[request.SequenceNumber]
+	if exists && existingEntry.State > PrePrepared {
+		// Don't downgrade state - entry already has higher state
+		log.Printf("[Node: %s] PrePrepare: Entry n=%d already has state %s, not downgrading to PrePrepared", myNodeId, request.SequenceNumber, existingEntry.State)
+		// Update PrePrepare but keep existing state and certificates
+		existingEntry.PrePrepare = request
+		// Preserve existing certificates and other fields
+		s.Log[request.SequenceNumber] = existingEntry
+	} else {
+		// Create new entry
+		entry := NewPbftLogEntry(request.SequenceNumber, request.View, request.Request, request.Digest)
+		if !exists {
+			entry.State = PrePrepared
+		} else {
+			// Preserve higher state if it exists
+			if existingEntry.State > PrePrepared {
+				entry.State = existingEntry.State
+				// Preserve existing certificates if they exist
+				if existingEntry.PrepareCert != nil {
+					entry.PrepareCert = existingEntry.PrepareCert
+				}
+				if existingEntry.CommitCert != nil {
+					entry.CommitCert = existingEntry.CommitCert
+				}
+			} else {
+				entry.State = PrePrepared
+			}
+		}
+		entry.PrePrepare = request
+		s.Log[request.SequenceNumber] = entry
+	}
+	s.LogMu.Unlock()
 
 	log.Printf("[Node: %s] Received PrePrepare (v=%d, n=%d)\n", myNodeId, request.View, request.SequenceNumber)
 
