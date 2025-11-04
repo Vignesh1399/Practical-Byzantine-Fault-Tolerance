@@ -12,8 +12,8 @@ import (
 )
 
 func (s *PbftServer) PrintDB(ctx context.Context, request *pb.PrintDBRequest) (*pb.PrintDBResponse, error) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+	s.ExecMu.Lock()
+	defer s.ExecMu.Unlock()
 	var dbState string
 
 	for char := 'A'; char <= 'J'; char++ {
@@ -34,8 +34,8 @@ func (s *PbftServer) PrintDB(ctx context.Context, request *pb.PrintDBRequest) (*
 }
 
 func (s *PbftServer) PrintLog(ctx context.Context, request *pb.PrintLogRequest) (*pb.PrintLogResponse, error) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+	s.Mu.RLock()
+	defer s.Mu.RUnlock()
 	var logState string
 	for i, entry := range s.DebugLog {
 		logState += fmt.Sprintf("Log Entry %d: %s\n", i+1, entry)
@@ -44,8 +44,8 @@ func (s *PbftServer) PrintLog(ctx context.Context, request *pb.PrintLogRequest) 
 }
 
 func (s *PbftServer) PrintStatus(ctx context.Context, request *pb.PrintStatusRequest) (*pb.PrintStatusResponse, error) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+	s.LogMu.RLock()
+	defer s.LogMu.RUnlock()
 	seq := request.GetSequenceNumber()
 	logEntry, exists := s.getLogEntry(seq)
 	var status string
@@ -58,8 +58,8 @@ func (s *PbftServer) PrintStatus(ctx context.Context, request *pb.PrintStatusReq
 }
 
 func (s *PbftServer) PrintView(ctx context.Context, request *pb.PrintLogRequest) (*pb.PrintLogResponse, error) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+	s.Mu.RLock()
+	defer s.Mu.RUnlock()
 	var logState string
 	for i, entry := range s.DebugNewView {
 		logState += fmt.Sprintf("NewView Log Entry %d: %s\n", i+1, entry)

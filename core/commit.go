@@ -238,6 +238,15 @@ func (s *PbftServer) tryExecutePending() {
 			if currentEntry.State < Executed {
 				currentEntry.State = Executed
 			}
+			// if previous log entries are committed, update their state to Executed
+			for i := nextSeq - 1; i >= 1; i-- {
+				previousEntry, ok := s.Log[i]
+				if ok {
+					if previousEntry.State == Committed {
+						previousEntry.State = Executed
+					}
+				}
+			}
 		}
 		s.LogMu.Unlock()
 
