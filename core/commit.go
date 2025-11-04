@@ -205,6 +205,16 @@ func (s *PbftServer) tryExecutePending() {
 		s.Mu.RUnlock()
 
 		entry, ok := s.getLogEntry(nextSeq)
+
+		s.LogMu.Lock()
+		for i := nextSeq - 1; i >= 1; i-- {
+			previousEntry, ok := s.Log[i]
+			if ok {
+				previousEntry.State = Executed
+			}
+		}
+		s.LogMu.Unlock()
+
 		if !ok {
 			return
 		}
@@ -234,19 +244,7 @@ func (s *PbftServer) tryExecutePending() {
 		s.LogMu.Lock()
 		currentEntry, ok := s.Log[nextSeq]
 		if ok {
-			// Only update state if current state is less than Executed
-			if currentEntry.State < Executed {
-				currentEntry.State = Executed
-			}
-			// if previous log entries are committed, update their state to Executed
-			for i := nextSeq - 1; i >= 1; i-- {
-				previousEntry, ok := s.Log[i]
-				if ok {
-					if previousEntry.State == Committed {
-						previousEntry.State = Executed
-					}
-				}
-			}
+			currentEntry.State = Executed
 		}
 		s.LogMu.Unlock()
 
