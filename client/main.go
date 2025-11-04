@@ -365,7 +365,7 @@ func SubmitReadOnlyToAllReplicas(
 	return nil
 }
 
-func fireTransactionsInParallel(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
+func fireTransactionsInParallel(transactions TransactionSet, clientListener *ClientServer, nodes []string, stopChan <-chan struct{}) {
 	clientTxsInSet := make(map[string][]TransactionInfo)
 	for _, tx := range transactions.transactions {
 		clientTxsInSet[tx.fromId] = append(clientTxsInSet[tx.fromId], tx)
@@ -390,6 +390,14 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 		wg.Go(func() {
 			client := clientInstance
 			for _, tx := range clientTxs {
+				// Check if stop signal received
+				select {
+				case <-stopChan:
+					log.Printf("Stopping transaction processing for set %s", transactions.id)
+					return
+				default:
+				}
+
 				timestamp := getUniqueTimestamp()
 				// log.Printf("Client %s is submitting transaction: %s -> %s, Amount: %d, Timestamp: %d\n", client.Id, tx.fromId, tx.toId, tx.amount, timestamp)
 
@@ -407,6 +415,14 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 				index := 0
 				success := false
 				for !success {
+					// Check if stop signal received
+					select {
+					case <-stopChan:
+						log.Printf("Stopping transaction processing for set %s", transactions.id)
+						return
+					default:
+					}
+
 					conn, err := utils.Connect(nodes[index])
 					if err != nil {
 						//log.Printf("Client %s could not connect to node %s for transaction, error %v\n", client.id, nodes[index], err)
@@ -603,7 +619,7 @@ func configureNodes(nodes map[int]bool) {
 	}
 }
 
-func examineNodes(nodes []string) {
+func examineNodes(nodes []string, stopChan chan<- struct{}) {
 	reader := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Println("\n-- Enter a command --")
@@ -633,6 +649,8 @@ func examineNodes(nodes []string) {
 		case "4":
 			utils.CallPrintView(nodes)
 		case "5":
+			// Signal to stop transaction processing
+			close(stopChan)
 			return
 		case "6":
 			utils.CallKillLeader(nodes)
@@ -666,17 +684,25 @@ func examineNodes(nodes []string) {
 	}
 }
 
-func segmentAndRunTransactions(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
+func segmentAndRunTransactions(transactions TransactionSet, clientListener *ClientServer, nodes []string, stopChan <-chan struct{}) {
 	var batchTransactions []TransactionInfo
 
 	for _, tx := range transactions.transactions {
+		// Check if stop signal received
+		select {
+		case <-stopChan:
+			log.Printf("Stopping transaction processing for set %s", transactions.id)
+			return
+		default:
+		}
+
 		if tx.fromId == "LF" && tx.toId == "LF" && tx.amount == 0 {
 			//log.Printf("Segmenting transactions at index %d\n", i)
 			fireTransactionsInParallel(TransactionSet{
 				id:           transactions.id,
 				transactions: batchTransactions,
 				nodes:        transactions.nodes,
-			}, clientListener, nodes)
+			}, clientListener, nodes, stopChan)
 			batchTransactions = []TransactionInfo{}
 			utils.CallKillLeader(nodes)
 			continue
@@ -689,7 +715,7 @@ func segmentAndRunTransactions(transactions TransactionSet, clientListener *Clie
 			id:           transactions.id,
 			transactions: batchTransactions,
 			nodes:        transactions.nodes,
-		}, clientListener, nodes)
+		}, clientListener, nodes, stopChan)
 	}
 }
 
@@ -774,8 +800,16 @@ func main() {
 			configureNodes(transactions.nodes)
 			// Configure attacks before processing the set
 			configureAttacks(transactions.byzantine, transactions.attacks, nodes)
-			segmentAndRunTransactions(transactions, clientServer, nodes)
-			examineNodes(nodes)
+
+			// Channel to signal stopping transaction processing
+			stopChan := make(chan struct{})
+
+			// Start transaction processing in a goroutine
+			go segmentAndRunTransactions(transactions, clientServer, nodes, stopChan)
+
+			// Examine nodes - when user exits, stopChan will be closed
+			examineNodes(nodes, stopChan)
+
 			utils.CallResetState(nodes)
 		} else {
 			log.Println("Exiting...")

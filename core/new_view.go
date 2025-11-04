@@ -206,6 +206,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 	}
 
 	maxS := maxPreparedS
+	log.Printf("[Primary %s] Collected PreparedProofs: maxPreparedS=%d, reproposalMap has %d entries", myNodeId, maxPreparedS, len(reproposalMap))
 	// s.LogMu.RLock()
 	// for n := range s.Log {
 	// 	if n > maxS {
@@ -229,6 +230,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 				Digest:         prePrepare.Digest,
 				Request:        prePrepare.Request,
 			}
+			log.Printf("[Primary %s] Creating re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, v, n, prePrepare.Request.ClientId)
 		} else {
 			nullReq := &proto.Request{ClientId: "null", Timestamp: 0}
 			nullDigest := utils.Digest(nullReq)
@@ -238,6 +240,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 				Digest:         nullDigest,
 				Request:        nullReq,
 			}
+			log.Printf("[Primary %s] Creating NULL re-proposal for gap (v=%d, n=%d)", myNodeId, v, n)
 		}
 
 		sig, err := utils.SignPrePrepare(newPrePrepare, myPrivateKey)
@@ -249,6 +252,14 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 		reproposalSet = append(reproposalSet, newPrePrepare)
 	}
 	s.LogMu.Unlock()
+
+	nullCount := 0
+	for _, pp := range reproposalSet {
+		if pp.Request.ClientId == "null" {
+			nullCount++
+		}
+	}
+	log.Printf("[Primary %s] Created reproposal set: %d total (including %d NULL requests for gaps)", myNodeId, len(reproposalSet), nullCount)
 
 	osetDigest := utils.HashReproposalSet(reproposalSet)
 
@@ -395,7 +406,11 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		s.CommitCollectorsMu.Unlock()
 
 		// Create/update log entry from reproposal (overwrites if exists)
-		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		if pp.Request.ClientId == "null" {
+			log.Printf("[Node %s] Processing NULL re-proposal for gap (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		} else {
+			log.Printf("[Node %s] Processing re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, pp.View, pp.SequenceNumber, pp.Request.ClientId)
+		}
 
 		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
 		newEntry.State = PrePrepared

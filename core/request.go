@@ -36,7 +36,31 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	lastReply, ok := s.ClientLastReply[request.ClientId]
 	if ok && request.Timestamp <= lastReply {
 		log.Printf("[Primary %s] Rejecting duplicate request from client %s (ts: %d <= last: %d)", s.NodeId, request.ClientId, request.Timestamp, lastReply)
+
+		// Check if there are pending requests before stopping timer
+		lastExecSeq := s.LastExecSeq
+		currentState := s.State
 		s.Mu.RUnlock()
+
+		// Check if there are any pending requests (log entries > LastExecSeq)
+		hasPending := false
+		s.LogMu.RLock()
+		for seq, entry := range s.Log {
+			if seq > lastExecSeq && entry.State >= PrePrepared {
+				hasPending = true
+				break
+			}
+		}
+		s.LogMu.RUnlock()
+
+		// Stop timer only if no pending requests and we're in Backup state
+		if !hasPending {
+			s.Mu.Lock()
+			if s.requestTimer != nil && currentState == Backup {
+				s.stopRequestTimer()
+			}
+			s.Mu.Unlock()
+		}
 
 		go s.sendReplyToClient(request, true, "Duplicate or old timestamp")
 
@@ -111,11 +135,13 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		}
 
 		// Attack: Equivocation - send different sequence numbers to different nodes
-		equivocationSeq := n
+		s.Mu.RLock()
+		equivocationSeq := s.SequenceNumber
 		if s.shouldEquivocate(peerAddr) {
-			equivocationSeq = n + 1
+			equivocationSeq += 1
 			maxSequenceNumber = max(maxSequenceNumber, equivocationSeq)
 		}
+		s.Mu.RUnlock()
 
 		prePrepareMessage := &proto.PrePrepareRequest{
 			View:           v,
@@ -140,7 +166,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		go s.sendPrePrepare(peerAddr, prePrepareMessage)
 	}
 	s.Mu.Lock()
-	s.SequenceNumber = maxSequenceNumber
+	s.SequenceNumber = max(s.SequenceNumber, maxSequenceNumber)
 	s.Mu.Unlock()
 	return &emptypb.Empty{}, nil
 }
