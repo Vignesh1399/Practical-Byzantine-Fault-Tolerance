@@ -88,6 +88,17 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	s.SequenceNumber++
 	n := s.SequenceNumber
 	v := s.CurrentView
+	equivocationSeq := s.SequenceNumber
+	for _, peerAddr := range peers {
+		if peerAddr == myNodeID {
+			continue
+		}
+		if s.shouldEquivocate(peerAddr) {
+			s.SequenceNumber++
+			equivocationSeq = s.SequenceNumber
+			break
+		}
+	}
 	s.Mu.Unlock()
 
 	log.Printf("[Primary %s] Received ClientRequest. Assigning (v=%d, n=%d)\n", myNodeID, v, n)
@@ -142,9 +153,6 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 	s.LogMu.Unlock()
 
 	// Send PrePrepare to all backups
-	s.Mu.RLock()
-	maxSequenceNumber := s.SequenceNumber
-	s.Mu.RUnlock()
 	for _, peerAddr := range peers {
 		if peerAddr == s.NodeId {
 			continue
@@ -156,18 +164,14 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 		}
 
 		// Attack: Equivocation - send different sequence numbers to different nodes
-		equivocationSeq := n
+		prePrepareSeq := n
 		if s.shouldEquivocate(peerAddr) {
-			equivocationSeq += 1
-			maxSequenceNumber = max(maxSequenceNumber, equivocationSeq)
-			s.Mu.Lock()
-			s.SequenceNumber = max(s.SequenceNumber, maxSequenceNumber)
-			s.Mu.Unlock()
+			prePrepareSeq = equivocationSeq
 		}
 
 		prePrepareMessage := &proto.PrePrepareRequest{
 			View:           v,
-			SequenceNumber: equivocationSeq,
+			SequenceNumber: prePrepareSeq,
 			Digest:         requestDigest,
 			Request:        request,
 		}
