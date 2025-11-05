@@ -26,6 +26,20 @@ func (s *PbftServer) broadcastCommitCert(peer string, cert *proto.CommitCertific
 	}
 }
 
+func (s *PbftServer) broadcastFastCommit(peer string, prepareCert *proto.PrepareCertificate) {
+	client, ok := s.Connections[peer]
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.BroadcastFastCommit(ctx, prepareCert)
+	if err != nil {
+		log.Printf("[Node: %s] Error broadcasting FastCommit to %s: %v", s.NodeId, peer, err)
+	}
+}
+
 func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.CommitRequest) {
 	client, ok := s.Connections[collectorAddr]
 	if !ok {
@@ -175,43 +189,25 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		return nil, fmt.Errorf("digest mismatch in CommitCert")
 	}
 
-	// Check if this is optimistic path (empty CommitRequests indicates optimistic path)
-	isOptimisticPath := len(cert.CommitRequests) == 0
+	// Normal path: validate CommitCertificate has enough Commit votes
+	requiredVotes := len(peers) - s.F
+	if len(cert.CommitRequests) < requiredVotes {
+		return nil, fmt.Errorf("insufficient commit votes in certificate")
+	}
 
-	if isOptimisticPath {
-		// Optimistic path: verify we have PrepareCertificate with 3f+1 votes
-		entry, ok = s.getLogEntry(n)
-		if !ok {
-			return nil, fmt.Errorf("no log entry for n=%d in optimistic path", n)
+	// Validate entry state: must be at least Prepared to process CommitCertificate
+	if entry.State < Prepared {
+		log.Printf("[Node %s] Rejecting BroadcastCommitCert: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
+		return nil, fmt.Errorf("entry state %s is less than Prepared for CommitCertificate", entry.State)
+	}
+
+	// verify digest and signature of commit certificate
+	for _, request := range cert.CommitRequests {
+		if !bytes.Equal(request.Digest, entryDigest) {
+			return nil, fmt.Errorf("digest mismatch in CommitRequest")
 		}
-
-		// Validate entry state: must be at least PrePrepared for optimistic path
-		if entry.State < PrePrepared {
-			log.Printf("[Node %s] Rejecting BroadcastCommitCert (optimistic): Entry n=%d has state %s, expected at least PrePrepared", myNodeId, n, entry.State)
-			return nil, fmt.Errorf("entry state %s is less than PrePrepared for optimistic CommitCertificate", entry.State)
-		}
-
-		if entry.PrepareCert == nil {
-			return nil, fmt.Errorf("no PrepareCertificate in optimistic path for n=%d", n)
-		}
-
-		totalReplicas := len(peers)
-		if len(entry.PrepareCert.PrepareRequests) < totalReplicas {
-			return nil, fmt.Errorf("insufficient prepare votes in optimistic path: got %d, need %d", len(entry.PrepareCert.PrepareRequests), totalReplicas)
-		}
-
-		log.Printf("[Node %s] Optimistic path detected: CommitCertificate with empty CommitRequests, using PrepareCertificate with %d votes", myNodeId, len(entry.PrepareCert.PrepareRequests))
-	} else {
-		// Normal path: validate CommitCertificate has enough Commit votes
-		requiredVotes := len(peers) - s.F
-		if len(cert.CommitRequests) < requiredVotes {
-			return nil, fmt.Errorf("insufficient commit votes in certificate")
-		}
-
-		// Validate entry state: must be at least Prepared to process CommitCertificate
-		if entry.State < Prepared {
-			log.Printf("[Node %s] Rejecting BroadcastCommitCert: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
-			return nil, fmt.Errorf("entry state %s is less than Prepared for CommitCertificate", entry.State)
+		if !utils.VerifyCommit(request, s.PublicKeys[request.ReplicaId]) {
+			return nil, fmt.Errorf("invalid Commit signature in CommitRequest")
 		}
 	}
 
@@ -239,6 +235,105 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
 	// SIMPLIFIED: Trigger execution (timer will be stopped after execution)
+	s.ExecMu.Lock()
+	s.tryExecutePending()
+	s.ExecMu.Unlock()
+
+	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto.PrepareCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastFastCommit: %+v", prepareCert))
+	s.Mu.Unlock()
+	s.Mu.RLock()
+	if IsDead(s.State) || s.State == ViewChanging || prepareCert.View != s.CurrentView {
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("invalid state/view")
+	}
+
+	myNodeId := s.NodeId
+	peers := s.Peers
+	s.Mu.RUnlock()
+
+	n := prepareCert.SequenceNumber
+	v := prepareCert.View
+
+	// Validate entry exists and get digest (read-only check)
+	entry, ok := s.getLogEntry(n)
+	if !ok {
+		log.Printf("[Node %s] No log entry %d for FastCommit", myNodeId, n)
+		return nil, fmt.Errorf("no log entry for n=%d", n)
+	}
+	entryDigest := entry.Digest
+	if !bytes.Equal(entryDigest, prepareCert.Digest) {
+		return nil, fmt.Errorf("digest mismatch in PrepareCert")
+	}
+
+	// Validate entry state: must be at least PrePrepared for fast commit
+	if entry.State < PrePrepared {
+		log.Printf("[Node %s] Rejecting BroadcastFastCommit: Entry n=%d has state %s, expected at least PrePrepared", myNodeId, n, entry.State)
+		return nil, fmt.Errorf("entry state %s is less than PrePrepared for FastCommit", entry.State)
+	}
+
+	// Verify PrepareCertificate has 3f+1 votes (required for fast commit/optimistic path)
+	totalReplicas := len(peers)
+	if len(prepareCert.PrepareRequests) < totalReplicas {
+		return nil, fmt.Errorf("insufficient prepare votes in fast commit: got %d, need %d", len(prepareCert.PrepareRequests), totalReplicas)
+	}
+
+	// Verify each Prepare vote signature
+	for _, prepareReq := range prepareCert.PrepareRequests {
+		replicaPubKey, ok := s.PublicKeys[prepareReq.ReplicaId]
+		if !ok {
+			return nil, fmt.Errorf("unknown replica %s in PrepareCertificate", prepareReq.ReplicaId)
+		}
+		if !utils.VerifyPrepare(prepareReq, replicaPubKey) {
+			return nil, fmt.Errorf("invalid Prepare signature from replica %s", prepareReq.ReplicaId)
+		}
+		if !bytes.Equal(entryDigest, prepareReq.Digest) {
+			return nil, fmt.Errorf("digest mismatch in Prepare vote from replica %s", prepareReq.ReplicaId)
+		}
+		if prepareReq.View != v || prepareReq.SequenceNumber != n {
+			return nil, fmt.Errorf("view/sequence mismatch in Prepare vote from replica %s", prepareReq.ReplicaId)
+		}
+	}
+
+	// Re-get entry with write lock to ensure we modify the current entry in map
+	s.LogMu.Lock()
+	currentEntry, ok := s.Log[n]
+	if !ok {
+		s.LogMu.Unlock()
+		log.Printf("[Node %s] Entry %d disappeared during FastCommit processing", myNodeId, n)
+		return nil, fmt.Errorf("entry disappeared")
+	}
+	if !bytes.Equal(currentEntry.Digest, entryDigest) {
+		s.LogMu.Unlock()
+		return nil, fmt.Errorf("entry digest changed during FastCommit processing")
+	}
+	currentEntry.PrepareCert = prepareCert
+
+	// Create CommitCertificate with empty CommitRequests (indicates fast commit/optimistic path)
+	commitCert := &proto.CommitCertificate{
+		View:           v,
+		SequenceNumber: n,
+		Digest:         entryDigest,
+		CommitRequests: []*proto.CommitRequest{}, // Empty - indicates fast commit path
+	}
+	currentEntry.CommitCert = commitCert
+
+	// Only update state if current state is less than Committed
+	if currentEntry.State < Committed {
+		currentEntry.State = Committed
+	} else if currentEntry.State > Committed {
+		log.Printf("[Node %s] BroadcastFastCommit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+	}
+	s.LogMu.Unlock()
+
+	log.Printf("[Node %s] Fast Commit OK (v=%d, n=%d) - using PrepareCertificate with %d votes", myNodeId, v, n, len(prepareCert.PrepareRequests))
+
+	// SIMPLIFIED: Trigger execution (fast commit skips normal Commit phase)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()

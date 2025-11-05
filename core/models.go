@@ -83,6 +83,7 @@ type VoteCollector struct {
 	commitVotes              map[string]*proto.CommitRequest
 	optimisticTimer          *time.Timer
 	optimisticTimeoutExpired bool // Flag set by timeout handler
+	tookOptimisticPath       bool // Flag set when optimistic path is taken
 }
 
 type ViewChangeCollector struct {

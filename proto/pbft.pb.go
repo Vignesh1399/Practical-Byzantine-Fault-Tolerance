@@ -1371,7 +1371,7 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\fequivocation\x18\x06 \x01(\bR\fequivocation\x12-\n" +
 	"\x12equivocation_nodes\x18\a \x03(\tR\x11equivocationNodes2A\n" +
 	"\x0eClientListener\x12/\n" +
-	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xde\a\n" +
+	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xa4\b\n" +
 	"\x04Pbft\x123\n" +
 	"\rClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x127\n" +
 	"\x11ReadClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
@@ -1380,7 +1380,8 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\aPrepare\x12\x0f.PrepareRequest\x1a\x16.google.protobuf.Empty\"\x00\x122\n" +
 	"\x06Commit\x12\x0e.CommitRequest\x1a\x16.google.protobuf.Empty\"\x00\x12E\n" +
 	"\x14BroadcastPrepareCert\x12\x13.PrepareCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12C\n" +
-	"\x13BroadcastCommitCert\x12\x12.CommitCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
+	"\x13BroadcastCommitCert\x12\x12.CommitCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12D\n" +
+	"\x13BroadcastFastCommit\x12\x13.PrepareCertificate\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
 	"\n" +
 	"ViewChange\x12\x12.ViewChangeRequest\x1a\x16.google.protobuf.Empty\"\x00\x124\n" +
 	"\aNewView\x12\x0f.NewViewRequest\x1a\x16.google.protobuf.Empty\"\x00\x12@\n" +
@@ -1450,36 +1451,38 @@ var file_proto_pbft_proto_depIdxs = []int32{
 	6,  // 14: Pbft.Commit:input_type -> CommitRequest
 	5,  // 15: Pbft.BroadcastPrepareCert:input_type -> PrepareCertificate
 	7,  // 16: Pbft.BroadcastCommitCert:input_type -> CommitCertificate
-	9,  // 17: Pbft.ViewChange:input_type -> ViewChangeRequest
-	10, // 18: Pbft.NewView:input_type -> NewViewRequest
-	11, // 19: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
-	12, // 20: Pbft.KillLeader:input_type -> KillLeaderRequest
-	14, // 21: Pbft.PrintLog:input_type -> PrintLogRequest
-	16, // 22: Pbft.PrintDB:input_type -> PrintDBRequest
-	18, // 23: Pbft.PrintStatus:input_type -> PrintStatusRequest
-	14, // 24: Pbft.PrintView:input_type -> PrintLogRequest
-	21, // 25: Pbft.ResetState:input_type -> google.protobuf.Empty
-	20, // 26: Pbft.ConfigureAttack:input_type -> ConfigureAttackRequest
-	21, // 27: ClientListener.ClientReply:output_type -> google.protobuf.Empty
-	21, // 28: Pbft.ClientRequest:output_type -> google.protobuf.Empty
-	21, // 29: Pbft.ReadClientRequest:output_type -> google.protobuf.Empty
-	21, // 30: Pbft.PrePrepare:output_type -> google.protobuf.Empty
-	21, // 31: Pbft.Prepare:output_type -> google.protobuf.Empty
-	21, // 32: Pbft.Commit:output_type -> google.protobuf.Empty
-	21, // 33: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
-	21, // 34: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
-	21, // 35: Pbft.ViewChange:output_type -> google.protobuf.Empty
-	21, // 36: Pbft.NewView:output_type -> google.protobuf.Empty
-	21, // 37: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
-	13, // 38: Pbft.KillLeader:output_type -> KillLeaderResponse
-	15, // 39: Pbft.PrintLog:output_type -> PrintLogResponse
-	17, // 40: Pbft.PrintDB:output_type -> PrintDBResponse
-	19, // 41: Pbft.PrintStatus:output_type -> PrintStatusResponse
-	15, // 42: Pbft.PrintView:output_type -> PrintLogResponse
-	21, // 43: Pbft.ResetState:output_type -> google.protobuf.Empty
-	21, // 44: Pbft.ConfigureAttack:output_type -> google.protobuf.Empty
-	27, // [27:45] is the sub-list for method output_type
-	9,  // [9:27] is the sub-list for method input_type
+	5,  // 17: Pbft.BroadcastFastCommit:input_type -> PrepareCertificate
+	9,  // 18: Pbft.ViewChange:input_type -> ViewChangeRequest
+	10, // 19: Pbft.NewView:input_type -> NewViewRequest
+	11, // 20: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	12, // 21: Pbft.KillLeader:input_type -> KillLeaderRequest
+	14, // 22: Pbft.PrintLog:input_type -> PrintLogRequest
+	16, // 23: Pbft.PrintDB:input_type -> PrintDBRequest
+	18, // 24: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	14, // 25: Pbft.PrintView:input_type -> PrintLogRequest
+	21, // 26: Pbft.ResetState:input_type -> google.protobuf.Empty
+	20, // 27: Pbft.ConfigureAttack:input_type -> ConfigureAttackRequest
+	21, // 28: ClientListener.ClientReply:output_type -> google.protobuf.Empty
+	21, // 29: Pbft.ClientRequest:output_type -> google.protobuf.Empty
+	21, // 30: Pbft.ReadClientRequest:output_type -> google.protobuf.Empty
+	21, // 31: Pbft.PrePrepare:output_type -> google.protobuf.Empty
+	21, // 32: Pbft.Prepare:output_type -> google.protobuf.Empty
+	21, // 33: Pbft.Commit:output_type -> google.protobuf.Empty
+	21, // 34: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
+	21, // 35: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
+	21, // 36: Pbft.BroadcastFastCommit:output_type -> google.protobuf.Empty
+	21, // 37: Pbft.ViewChange:output_type -> google.protobuf.Empty
+	21, // 38: Pbft.NewView:output_type -> google.protobuf.Empty
+	21, // 39: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	13, // 40: Pbft.KillLeader:output_type -> KillLeaderResponse
+	15, // 41: Pbft.PrintLog:output_type -> PrintLogResponse
+	17, // 42: Pbft.PrintDB:output_type -> PrintDBResponse
+	19, // 43: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	15, // 44: Pbft.PrintView:output_type -> PrintLogResponse
+	21, // 45: Pbft.ResetState:output_type -> google.protobuf.Empty
+	21, // 46: Pbft.ConfigureAttack:output_type -> google.protobuf.Empty
+	28, // [28:47] is the sub-list for method output_type
+	9,  // [9:28] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name

@@ -111,6 +111,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.TimingDelay = 0
 	s.Equivocation = false
 	s.EquivocationNodes = make([]string, 0)
+	s.OptimisticTimeout = 10 * time.Millisecond
 
 	s.AttackMu.Unlock()
 
