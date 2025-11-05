@@ -421,10 +421,54 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			log.Printf("[Node %s] Processing re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, pp.View, pp.SequenceNumber, pp.Request.ClientId)
 		}
 
-		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-		newEntry.State = PrePrepared
-		newEntry.PrePrepare = pp
-		s.setLogEntry(pp.SequenceNumber, newEntry)
+		// Check if entry already exists and validate/preserve state
+		s.LogMu.Lock()
+		existingEntry, exists := s.Log[pp.SequenceNumber]
+		if exists {
+			// Validate: entry must be at least NoStatus (can't be in invalid state)
+			if existingEntry.State < NoStatus {
+				s.LogMu.Unlock()
+				log.Printf("[Node %s] Rejecting reproposal: Entry n=%d has invalid state %s", myNodeId, pp.SequenceNumber, existingEntry.State)
+				continue
+			}
+			// Preserve higher state if it exists
+			if existingEntry.State > PrePrepared {
+				log.Printf("[Node %s] Reproposal: Entry n=%d already has state %s, preserving it", myNodeId, pp.SequenceNumber, existingEntry.State)
+				newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+				newEntry.State = existingEntry.State
+				newEntry.PrePrepare = pp
+				// Preserve existing certificates
+				if existingEntry.PrepareCert != nil {
+					newEntry.PrepareCert = existingEntry.PrepareCert
+				}
+				if existingEntry.CommitCert != nil {
+					newEntry.CommitCert = existingEntry.CommitCert
+				}
+				s.Log[pp.SequenceNumber] = newEntry
+				s.LogMu.Unlock()
+			} else {
+				// Entry exists but state is <= PrePrepared, update to PrePrepared
+				newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+				newEntry.State = PrePrepared
+				newEntry.PrePrepare = pp
+				// Preserve existing certificates if they exist
+				if existingEntry.PrepareCert != nil {
+					newEntry.PrepareCert = existingEntry.PrepareCert
+				}
+				if existingEntry.CommitCert != nil {
+					newEntry.CommitCert = existingEntry.CommitCert
+				}
+				s.Log[pp.SequenceNumber] = newEntry
+				s.LogMu.Unlock()
+			}
+		} else {
+			// New entry - set to PrePrepared
+			newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+			newEntry.State = PrePrepared
+			newEntry.PrePrepare = pp
+			s.Log[pp.SequenceNumber] = newEntry
+			s.LogMu.Unlock()
+		}
 
 		// Send Prepare vote to primary
 		prepareMessage := &proto.PrepareRequest{

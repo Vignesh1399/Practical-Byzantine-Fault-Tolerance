@@ -78,9 +78,11 @@ type PbftLogEntry struct {
 }
 
 type VoteCollector struct {
-	mu           sync.Mutex
-	prepareVotes map[string]*proto.PrepareRequest
-	commitVotes  map[string]*proto.CommitRequest
+	mu                       sync.Mutex
+	prepareVotes             map[string]*proto.PrepareRequest
+	commitVotes              map[string]*proto.CommitRequest
+	optimisticTimer          *time.Timer
+	optimisticTimeoutExpired bool // Flag set by timeout handler
 }
 
 type ViewChangeCollector struct {
@@ -133,6 +135,8 @@ type PbftServer struct {
 
 	newViewTimer   *time.Timer
 	NewViewTimeout time.Duration
+
+	OptimisticTimeout time.Duration // Timeout for waiting for 3f+1 votes in optimistic phase
 
 	// Byzantine attack configuration
 	AttackMu          sync.RWMutex

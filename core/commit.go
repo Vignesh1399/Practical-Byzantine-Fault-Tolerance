@@ -76,6 +76,12 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		return nil, fmt.Errorf("digest mismatch")
 	}
 
+	// Validate entry state: must be at least Prepared to process Commit
+	if entry.State < Prepared {
+		log.Printf("[Node: %s] Rejecting Commit: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
+		return nil, fmt.Errorf("entry state %s is less than Prepared for Commit", entry.State)
+	}
+
 	// SIMPLIFIED: Collect vote (ignore duplicates silently)
 	collector := s.getOrCreateCommitCollector(n)
 	collector.mu.Lock()
@@ -169,10 +175,44 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		return nil, fmt.Errorf("digest mismatch in CommitCert")
 	}
 
-	// Validate certificate
-	requiredVotes := len(peers) - s.F
-	if len(cert.CommitRequests) < requiredVotes {
-		return nil, fmt.Errorf("insufficient commit votes in certificate")
+	// Check if this is optimistic path (empty CommitRequests indicates optimistic path)
+	isOptimisticPath := len(cert.CommitRequests) == 0
+
+	if isOptimisticPath {
+		// Optimistic path: verify we have PrepareCertificate with 3f+1 votes
+		entry, ok = s.getLogEntry(n)
+		if !ok {
+			return nil, fmt.Errorf("no log entry for n=%d in optimistic path", n)
+		}
+
+		// Validate entry state: must be at least PrePrepared for optimistic path
+		if entry.State < PrePrepared {
+			log.Printf("[Node %s] Rejecting BroadcastCommitCert (optimistic): Entry n=%d has state %s, expected at least PrePrepared", myNodeId, n, entry.State)
+			return nil, fmt.Errorf("entry state %s is less than PrePrepared for optimistic CommitCertificate", entry.State)
+		}
+
+		if entry.PrepareCert == nil {
+			return nil, fmt.Errorf("no PrepareCertificate in optimistic path for n=%d", n)
+		}
+
+		totalReplicas := len(peers)
+		if len(entry.PrepareCert.PrepareRequests) < totalReplicas {
+			return nil, fmt.Errorf("insufficient prepare votes in optimistic path: got %d, need %d", len(entry.PrepareCert.PrepareRequests), totalReplicas)
+		}
+
+		log.Printf("[Node %s] Optimistic path detected: CommitCertificate with empty CommitRequests, using PrepareCertificate with %d votes", myNodeId, len(entry.PrepareCert.PrepareRequests))
+	} else {
+		// Normal path: validate CommitCertificate has enough Commit votes
+		requiredVotes := len(peers) - s.F
+		if len(cert.CommitRequests) < requiredVotes {
+			return nil, fmt.Errorf("insufficient commit votes in certificate")
+		}
+
+		// Validate entry state: must be at least Prepared to process CommitCertificate
+		if entry.State < Prepared {
+			log.Printf("[Node %s] Rejecting BroadcastCommitCert: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
+			return nil, fmt.Errorf("entry state %s is less than Prepared for CommitCertificate", entry.State)
+		}
 	}
 
 	// Re-get entry with write lock to ensure we modify the current entry in map
@@ -230,8 +270,10 @@ func (s *PbftServer) tryExecutePending() {
 		s.LogMu.RLock()
 		entryState := entry.State
 
+		// Validate entry state: must be at least Committed to execute
 		if entryState < Committed {
 			s.LogMu.RUnlock()
+			log.Printf("[Node: %s] Cannot execute seq %d: Entry has state %s, expected at least Committed", s.NodeId, nextSeq, entryState)
 			return
 		}
 

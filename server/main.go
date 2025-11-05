@@ -83,6 +83,7 @@ func main() {
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
 		RequestTimeout:       time.Second + 500*time.Millisecond,
 		NewViewTimeout:       time.Second + 500*time.Millisecond,
+		OptimisticTimeout:    20 * time.Millisecond, // Timeout for waiting for 3f+1 votes in optimistic phase
 		InDark:               make(map[string]bool),
 		EquivocationNodes:    make([]string, 0),
 	}
