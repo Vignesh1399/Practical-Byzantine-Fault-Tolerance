@@ -148,7 +148,12 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 	}
 	collector.votes[request.ReplicaId] = request
 	totalVotes := len(collector.votes)
-	collector_votes := collector.votes
+
+	// Make a copy of the votes map to avoid concurrent map errors
+	collector_votes := make(map[string]*proto.ViewChangeRequest)
+	for k, v := range collector.votes {
+		collector_votes[k] = v
+	}
 	collector.mu.Unlock()
 
 	log.Printf("[Node %s] Collected %d ViewChange votes for v=%d", myNodeId, totalVotes, v)
