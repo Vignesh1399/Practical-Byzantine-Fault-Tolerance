@@ -79,6 +79,8 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		log.Printf("[Primary %s] Received Prepare from %s for (v=%d, n=%d). Total prepares: %d\n", myNodeId, request.ReplicaId, v, n, len(collector.prepareVotes))
 	}
 	totalVotes := len(collector.prepareVotes)
+	requiredVotes := len(peers) - f - 1
+	totalReplicas := len(peers)
 	collector.mu.Unlock()
 
 	// Start optimistic timer if this is the first vote (only for primary)
@@ -87,7 +89,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	optimisticTimeout := s.OptimisticTimeout
 	s.Mu.RUnlock()
 
-	if isPrimary && firstVote && optimisticTimeout > 0 {
+	if isPrimary && firstVote {
 		collector.mu.Lock()
 		if collector.optimisticTimer == nil {
 			log.Printf("[Primary %s] Starting optimistic timer for (v=%d, n=%d)", myNodeId, v, n)
@@ -98,58 +100,54 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		collector.mu.Unlock()
 	}
 
-	// Check if we have 3f+1 votes immediately (before timeout) - use optimistic path
-	requiredVotes := len(peers) - f - 1
-	totalReplicas := len(peers)
+	// if isPrimary && totalVotes >= totalReplicas {
+	// 	// All 3f+1 votes received - stop timer and use optimistic path immediately
+	// 	collector.mu.Lock()
+	// 	if collector.optimisticTimer != nil {
+	// 		collector.optimisticTimer.Stop()
+	// 		collector.optimisticTimer = nil
+	// 	}
+	// 	collector.optimisticTimeoutExpired = false // Not expired, but we have all votes
+	// 	collector.mu.Unlock()
 
-	if isPrimary && totalVotes >= totalReplicas {
-		// All 3f+1 votes received - stop timer and use optimistic path immediately
-		collector.mu.Lock()
-		if collector.optimisticTimer != nil {
-			collector.optimisticTimer.Stop()
-			collector.optimisticTimer = nil
-		}
-		collector.optimisticTimeoutExpired = false // Not expired, but we have all votes
-		collector.mu.Unlock()
+	// 	// Create CommitCertificate with empty CommitRequests (optimistic path indicator)
+	// 	entryDigest := entry.Digest
+	// 	commitCert := &proto.CommitCertificate{
+	// 		View:           v,
+	// 		SequenceNumber: n,
+	// 		Digest:         entryDigest,
+	// 		CommitRequests: []*proto.CommitRequest{}, // Empty - indicates optimistic path
+	// 	}
 
-		// Create CommitCertificate with empty CommitRequests (optimistic path indicator)
-		entryDigest := entry.Digest
-		commitCert := &proto.CommitCertificate{
-			View:           v,
-			SequenceNumber: n,
-			Digest:         entryDigest,
-			CommitRequests: []*proto.CommitRequest{}, // Empty - indicates optimistic path
-		}
+	// 	// Store in log entry
+	// 	s.LogMu.Lock()
+	// 	currentEntry, ok := s.Log[n]
+	// 	if ok {
+	// 		currentEntry.CommitCert = commitCert
+	// 		if currentEntry.State < Committed {
+	// 			currentEntry.State = Committed
+	// 		}
+	// 	}
+	// 	s.LogMu.Unlock()
 
-		// Store in log entry
-		s.LogMu.Lock()
-		currentEntry, ok := s.Log[n]
-		if ok {
-			currentEntry.CommitCert = commitCert
-			if currentEntry.State < Committed {
-				currentEntry.State = Committed
-			}
-		}
-		s.LogMu.Unlock()
+	// 	log.Printf("[Primary %s] Optimistic path: All %d replicas agreed (v=%d, n=%d). Broadcasting CommitCertificate directly (skipping Commit phase)", myNodeId, totalReplicas, v, n)
 
-		log.Printf("[Primary %s] Optimistic path: All %d replicas agreed (v=%d, n=%d). Broadcasting CommitCertificate directly (skipping Commit phase)", myNodeId, totalReplicas, v, n)
+	// 	// Broadcast CommitCertificate directly (optimistic path)
+	// 	for _, peerAddr := range peers {
+	// 		if !s.shouldSendToInDark(peerAddr) {
+	// 			log.Printf("[Primary %s] ATTACK: InDark - not broadcasting CommitCert (optimistic) to %s", myNodeId, peerAddr)
+	// 			continue
+	// 		}
+	// 		go s.broadcastCommitCert(peerAddr, commitCert)
+	// 	}
 
-		// Broadcast CommitCertificate directly (optimistic path)
-		for _, peerAddr := range peers {
-			if !s.shouldSendToInDark(peerAddr) {
-				log.Printf("[Primary %s] ATTACK: InDark - not broadcasting CommitCert (optimistic) to %s", myNodeId, peerAddr)
-				continue
-			}
-			go s.broadcastCommitCert(peerAddr, commitCert)
-		}
+	// 	// Execute directly (optimistic path skips Commit phase)
+	// 	s.ExecMu.Lock()
+	// 	s.tryExecutePending()
+	// 	s.ExecMu.Unlock()
 
-		// Execute directly (optimistic path skips Commit phase)
-		s.ExecMu.Lock()
-		s.tryExecutePending()
-		s.ExecMu.Unlock()
-
-		return &emptypb.Empty{}, nil
-	}
+	// 	return &emptypb.Empty{}, nil
+	// }
 
 	// If we have 2f+1 votes but not 3f+1, wait for timeout to decide
 	// Don't broadcast PrepareCertificate yet - wait for timeout handler
