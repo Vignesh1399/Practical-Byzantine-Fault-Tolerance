@@ -99,9 +99,6 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	log.Printf("[Node: %s] Received PrePrepare (v=%d, n=%d)\n", myNodeId, request.View, request.SequenceNumber)
 
 	s.Mu.Lock()
-	if s.State == Backup && s.requestTimer == nil {
-		s.startRequestTimer()
-	}
 	// Update sequence number during reproposal
 	s.SequenceNumber = max(s.SequenceNumber, request.SequenceNumber)
 	s.Mu.Unlock()

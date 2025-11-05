@@ -445,6 +445,14 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	}
 
+	// Start request timer for backups during reproposals to ensure primary makes progress
+	s.Mu.Lock()
+	if s.State == Backup && s.requestTimer == nil {
+		log.Printf("[Node %s] NewView reproposals processing- starting request timer for Backup state", s.NodeId)
+		s.startRequestTimer()
+	}
+	s.Mu.Unlock()
+
 	return &emptypb.Empty{}, nil
 
 }
