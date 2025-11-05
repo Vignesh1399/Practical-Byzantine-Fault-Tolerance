@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"pbft/proto"
 	"pbft/utils"
+	"time"
 )
 
 func (s *PbftServer) GetClientConnection(addr string) (proto.ClientListenerClient, error) {
@@ -88,4 +89,49 @@ func (s *PbftServer) setLogEntry(n int64, entry *PbftLogEntry) {
 	s.LogMu.Lock()
 	defer s.LogMu.Unlock()
 	s.Log[n] = entry
+}
+
+// Helper functions for attack checks
+func (s *PbftServer) shouldCrash() bool {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	return s.Crash
+}
+
+func (s *PbftServer) shouldSendToInDark(peer string) bool {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	return !s.InDark[peer]
+}
+
+func (s *PbftServer) shouldDelayTiming() bool {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	return s.Timing
+}
+
+func (s *PbftServer) getTimingDelay() time.Duration {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	return s.TimingDelay
+}
+
+func (s *PbftServer) shouldInvalidSignature() bool {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	return s.InvalidSignature
+}
+
+func (s *PbftServer) shouldEquivocate(peer string) bool {
+	s.AttackMu.RLock()
+	defer s.AttackMu.RUnlock()
+	if !s.Equivocation {
+		return false
+	}
+	for _, node := range s.EquivocationNodes {
+		if node == peer {
+			return true
+		}
+	}
+	return false
 }

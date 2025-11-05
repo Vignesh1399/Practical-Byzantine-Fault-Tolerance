@@ -87,7 +87,7 @@ func (s *PbftServer) executeTransaction(ctx context.Context, seq int64, request 
 	if currentBalance < amount {
 		log.Printf("[Node %s] Transaction FAILED Insufficient funds %s (has %d, needs %d)", s.NodeId, fromClient, currentBalance, amount)
 		amount = 0
-		result = false
+		result = true
 		message = fmt.Sprintf("Insufficient funds: %s has %d, needs %d", fromClient, currentBalance, request.GetTransaction().GetAmount())
 	}
 

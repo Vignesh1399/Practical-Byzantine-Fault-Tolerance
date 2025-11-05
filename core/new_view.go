@@ -59,6 +59,11 @@ func (s *PbftServer) startViewChange() {
 
 	// Broadcast to all peers
 	for _, peer := range peers {
+		// Attack: In-Dark - don't send to certain nodes
+		if !s.shouldSendToInDark(peer) {
+			log.Printf("[Node %s] ATTACK: InDark - not sending ViewChange to %s", myNodeId, peer)
+			continue
+		}
 		go s.broadcastViewChange(peer, viewChangeMsg)
 	}
 
@@ -79,6 +84,10 @@ func (s *PbftServer) broadcastViewChange(peer string, msg *proto.ViewChangeReque
 }
 
 func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ViewChange: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
 	log.Printf("[Node %s] Received ViewChange from %s for v=%d (My View: %d, State: %s)", s.NodeId, request.ReplicaId, v, s.CurrentView, s.State)
@@ -154,6 +163,11 @@ func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRe
 		s.Mu.Unlock()
 
 		if myNodeId == newPrimary {
+			// Attack: Crash - Primary doesn't send NewView message during view change
+			if s.shouldCrash() {
+				log.Printf("[Node %s] ATTACK: Crash - not sending NewView message (primary)", myNodeId)
+				return &emptypb.Empty{}, nil
+			}
 			go s.sendNewView(v, collector_votes)
 		}
 	}
@@ -196,6 +210,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 	}
 
 	maxS := maxPreparedS
+	log.Printf("[Primary %s] Collected PreparedProofs: maxPreparedS=%d, reproposalMap has %d entries", myNodeId, maxPreparedS, len(reproposalMap))
 	// s.LogMu.RLock()
 	// for n := range s.Log {
 	// 	if n > maxS {
@@ -219,6 +234,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 				Digest:         prePrepare.Digest,
 				Request:        prePrepare.Request,
 			}
+			log.Printf("[Primary %s] Creating re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, v, n, prePrepare.Request.ClientId)
 		} else {
 			nullReq := &proto.Request{ClientId: "null", Timestamp: 0}
 			nullDigest := utils.Digest(nullReq)
@@ -228,6 +244,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 				Digest:         nullDigest,
 				Request:        nullReq,
 			}
+			log.Printf("[Primary %s] Creating NULL re-proposal for gap (v=%d, n=%d)", myNodeId, v, n)
 		}
 
 		sig, err := utils.SignPrePrepare(newPrePrepare, myPrivateKey)
@@ -239,6 +256,14 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 		reproposalSet = append(reproposalSet, newPrePrepare)
 	}
 	s.LogMu.Unlock()
+
+	nullCount := 0
+	for _, pp := range reproposalSet {
+		if pp.Request.ClientId == "null" {
+			nullCount++
+		}
+	}
+	log.Printf("[Primary %s] Created reproposal set: %d total (including %d NULL requests for gaps)", myNodeId, len(reproposalSet), nullCount)
 
 	osetDigest := utils.HashReproposalSet(reproposalSet)
 
@@ -261,6 +286,11 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 	s.Mu.Unlock()
 
 	for _, peer := range peers {
+		// Attack: In-Dark - don't send to certain nodes
+		if !s.shouldSendToInDark(peer) {
+			log.Printf("[Primary %s] ATTACK: InDark - not sending NewView to %s", myNodeId, peer)
+			continue
+		}
 		go s.sendNewViewToPeer(peer, newViewMsg)
 	}
 }
@@ -280,6 +310,11 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 }
 
 func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugNewView = append(s.DebugNewView, fmt.Sprintf("NewView: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("NewView: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
 	log.Printf("[Node %s] Received NewView from %s for v=%d", s.NodeId, request.ReplicaId, v)
@@ -380,7 +415,11 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		s.CommitCollectorsMu.Unlock()
 
 		// Create/update log entry from reproposal (overwrites if exists)
-		log.Printf("[Node %s] Creating re-proposal for (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		if pp.Request.ClientId == "null" {
+			log.Printf("[Node %s] Processing NULL re-proposal for gap (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
+		} else {
+			log.Printf("[Node %s] Processing re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, pp.View, pp.SequenceNumber, pp.Request.ClientId)
+		}
 
 		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
 		newEntry.State = PrePrepared
@@ -405,6 +444,14 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		// (ensures primary processes reproposals in order)
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	}
+
+	// Start request timer for backups during reproposals to ensure primary makes progress
+	s.Mu.Lock()
+	if s.State == Backup && s.requestTimer == nil {
+		log.Printf("[Node %s] NewView reproposals processing- starting request timer for Backup state", s.NodeId)
+		s.startRequestTimer()
+	}
+	s.Mu.Unlock()
 
 	return &emptypb.Empty{}, nil
 

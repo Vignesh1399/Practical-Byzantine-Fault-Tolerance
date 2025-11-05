@@ -95,8 +95,8 @@ func getPrepareSignatureData(request *proto.PrepareRequest) []byte {
 		return nil
 	}
 
-	return []byte(fmt.Sprintf("%d%d%x",
-		request.GetView(), request.GetSequenceNumber(), request.GetDigest(),
+	return []byte(fmt.Sprintf("%d%d%s%x",
+		request.GetView(), request.GetSequenceNumber(), request.GetReplicaId(), request.GetDigest(),
 	))
 }
 
@@ -121,8 +121,8 @@ func getCommitSignatureData(request *proto.CommitRequest) []byte {
 		return nil
 	}
 
-	return []byte(fmt.Sprintf("%d%d%x",
-		request.GetView(), request.GetSequenceNumber(), request.GetDigest(),
+	return []byte(fmt.Sprintf("%d%d%x%s",
+		request.GetView(), request.GetSequenceNumber(), request.GetDigest(), request.GetReplicaId(),
 	))
 }
 
@@ -147,8 +147,9 @@ func getReplySignatureData(reply *proto.Reply) []byte {
 		return nil
 	}
 
-	return []byte(fmt.Sprintf("%d%d%s%t",
+	return []byte(fmt.Sprintf("%d%d%s%t%s",
 		reply.GetView(), reply.GetTimestamp(), reply.GetClientId(), reply.GetResult(),
+		reply.GetReplicaId(),
 	))
 }
 

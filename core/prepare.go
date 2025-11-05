@@ -28,6 +28,10 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 }
 
 func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Prepare: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting Prepare. State: %s, CurrentView: %d, RequestView: %d", s.NodeId, s.State, s.CurrentView, request.View)
@@ -73,6 +77,12 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	// SIMPLIFIED: Check quorum and broadcast certificate (always broadcast if quorum reached)
 	requiredVotes := len(peers) - f - 1
 	if totalVotes >= requiredVotes {
+		// Attack: Crash - Primary doesn't change status to Prepared or broadcast PrepareCertificate
+		if s.shouldCrash() {
+			log.Printf("[Primary %s] ATTACK: Crash - not changing status to Prepared or broadcasting PrepareCertificate", myNodeId)
+			return &emptypb.Empty{}, nil
+		}
+
 		// Always create and broadcast certificate when quorum is reached
 		// Get entry digest (read-only check)
 		entryDigest := entry.Digest
@@ -104,7 +114,13 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Prepare Quorum (v=%d, n=%d). Broadcasting PrepareCertificate", myNodeId, v, n)
+
 		for _, peerAddr := range peers {
+			// Attack: In-Dark - don't send to certain nodes
+			if !s.shouldSendToInDark(peerAddr) {
+				log.Printf("[Primary %s] ATTACK: InDark - not broadcasting PrepareCert to %s", myNodeId, peerAddr)
+				continue
+			}
 			go s.broadcastPrepareCert(peerAddr, cert)
 		}
 	}
@@ -127,6 +143,10 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 }
 
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastPrepareCert: %+v", cert))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
@@ -170,7 +190,18 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		return nil, fmt.Errorf("entry digest changed during PrepareCert processing")
 	}
 	currentEntry.PrepareCert = cert
-	currentEntry.State = Prepared // Always set to Prepared when receiving certificate
+	// Attack: Crash - Backup doesn't update status to Prepared or send Commit vote
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not updating status to Prepared or sending Commit vote (backup)", myNodeId)
+		s.LogMu.Unlock()
+		return &emptypb.Empty{}, nil
+	}
+	// Only update state if current state is less than Prepared
+	if currentEntry.State < Prepared {
+		currentEntry.State = Prepared
+	} else if currentEntry.State > Prepared {
+		log.Printf("[Node %s] BroadcastPrepareCert: Entry n=%d already has state %s, not downgrading to Prepared", myNodeId, n, currentEntry.State)
+	}
 	// Save digest for use after releasing lock
 	commitDigest := currentEntry.Digest
 	s.LogMu.Unlock()
@@ -184,13 +215,27 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		Digest:         commitDigest,
 		ReplicaId:      myNodeId,
 	}
-	sig, err := utils.SignCommit(commitMessage, myPrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sign Commit: %w", err)
+
+	// Attack: Invalid Signature
+	if s.shouldInvalidSignature() {
+		commitMessage.Signature = []byte("invalid_signature")
+		log.Printf("[Node %s] ATTACK: InvalidSignature - sending invalid Commit signature", myNodeId)
+	} else {
+		sig, err := utils.SignCommit(commitMessage, myPrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to sign Commit: %w", err)
+		}
+		commitMessage.Signature = sig
 	}
-	commitMessage.Signature = sig
 
 	collectorAddr := peers[int(v)%len(peers)]
+
+	// Attack: In-Dark - don't send to certain nodes
+	if !s.shouldSendToInDark(collectorAddr) {
+		log.Printf("[Node %s] ATTACK: InDark - not sending Commit to %s", myNodeId, collectorAddr)
+		return &emptypb.Empty{}, nil
+	}
+
 	go s.sendCommitToCollector(collectorAddr, commitMessage)
 
 	return &emptypb.Empty{}, nil

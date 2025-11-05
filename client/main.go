@@ -35,6 +35,8 @@ type TransactionSet struct {
 	id           string
 	transactions []TransactionInfo
 	nodes        map[int]bool
+	byzantine    []int    // Byzantine node indices
+	attacks      []string // Attack types
 }
 
 func readCSV(file *os.File) ([][]string, error) {
@@ -96,6 +98,48 @@ func parseNodesString(nodesString string) map[int]bool {
 	return nodes
 }
 
+func parseByzantineNodes(byzantineString string) []int {
+	byzantineNodes := []int{}
+	byzantineString = strings.TrimSpace(byzantineString)
+	if byzantineString == "" || byzantineString == "[]" {
+		return byzantineNodes
+	}
+	// Remove brackets [n1, n2, n3]
+	byzantineString = strings.TrimPrefix(byzantineString, "[")
+	byzantineString = strings.TrimSuffix(byzantineString, "]")
+	nodes := strings.Split(byzantineString, ",")
+	for _, node := range nodes {
+		node = strings.TrimSpace(node)
+		if strings.HasPrefix(node, "n") {
+			nodeNum, err := strconv.Atoi(node[1:])
+			if err == nil {
+				byzantineNodes = append(byzantineNodes, nodeNum)
+			}
+		}
+	}
+	return byzantineNodes
+}
+
+func parseAttackString(attackString string) []string {
+	attacks := []string{}
+	attackString = strings.TrimSpace(attackString)
+	if attackString == "" || attackString == "[]" {
+		return attacks
+	}
+	// Remove brackets [attack1; attack2]
+	attackString = strings.TrimPrefix(attackString, "[")
+	attackString = strings.TrimSuffix(attackString, "]")
+	// Split by semicolon
+	attackList := strings.Split(attackString, ";")
+	for _, attack := range attackList {
+		attack = strings.TrimSpace(attack)
+		if attack != "" {
+			attacks = append(attacks, attack)
+		}
+	}
+	return attacks
+}
+
 func preProcess(records [][]string) ([]TransactionSet, error) {
 	transactionSets := []TransactionSet{}
 	currentSet := "0"
@@ -113,11 +157,21 @@ func preProcess(records [][]string) ([]TransactionSet, error) {
 		setIdstring := strings.TrimSpace(record[0])
 		txString := strings.TrimSpace(record[1])
 		nodesString := strings.TrimSpace(record[2])
+		byzantineString := ""
+		attackString := ""
+		if len(record) >= 4 {
+			byzantineString = strings.TrimSpace(record[3])
+		}
+		if len(record) >= 5 {
+			attackString = strings.TrimSpace(record[4])
+		}
 
 		if setIdstring != currentSet && setIdstring != "" {
 			transactionSets = append(transactionSets, TransactionSet{})
 			transactionSets[len(transactionSets)-1].id = setIdstring
 			transactionSets[len(transactionSets)-1].nodes = parseNodesString(nodesString)
+			transactionSets[len(transactionSets)-1].byzantine = parseByzantineNodes(byzantineString)
+			transactionSets[len(transactionSets)-1].attacks = parseAttackString(attackString)
 			currentSet = setIdstring
 		}
 
@@ -311,7 +365,7 @@ func SubmitReadOnlyToAllReplicas(
 	return nil
 }
 
-func fireTransactionsInParallel(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
+func fireTransactionsInParallel(transactions TransactionSet, clientListener *ClientServer, nodes []string, stopChan <-chan struct{}) {
 	clientTxsInSet := make(map[string][]TransactionInfo)
 	for _, tx := range transactions.transactions {
 		clientTxsInSet[tx.fromId] = append(clientTxsInSet[tx.fromId], tx)
@@ -336,6 +390,14 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 		wg.Go(func() {
 			client := clientInstance
 			for _, tx := range clientTxs {
+				// Check if stop signal received
+				select {
+				case <-stopChan:
+					log.Printf("Stopping transaction processing for set %s", transactions.id)
+					return
+				default:
+				}
+
 				timestamp := getUniqueTimestamp()
 				// log.Printf("Client %s is submitting transaction: %s -> %s, Amount: %d, Timestamp: %d\n", client.Id, tx.fromId, tx.toId, tx.amount, timestamp)
 
@@ -353,6 +415,14 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 				index := 0
 				success := false
 				for !success {
+					// Check if stop signal received
+					select {
+					case <-stopChan:
+						log.Printf("Stopping transaction processing for set %s", transactions.id)
+						return
+					default:
+					}
+
 					conn, err := utils.Connect(nodes[index])
 					if err != nil {
 						//log.Printf("Client %s could not connect to node %s for transaction, error %v\n", client.id, nodes[index], err)
@@ -377,6 +447,144 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 	}
 	wg.Wait()
 	//log.Println("Finished executing", len(transactions.transactions), "transactions in set", transactions.id)
+}
+
+func configureAttacks(byzantineNodes []int, attacks []string, allNodes []string) {
+	if len(byzantineNodes) == 0 || len(attacks) == 0 {
+		log.Printf("No byzantine nodes or attacks configured")
+		return
+	}
+
+	// Parse attack types
+	invalidSignature := false
+	crash := false
+	inDarkTargets := []string{}
+	timing := false
+	timingDelayMs := int64(5) // Default delay: 5ms (less than timeout)
+	equivocation := false
+	equivocationNodes := []string{}
+
+	// Parse each attack
+	for _, attack := range attacks {
+		attack = strings.TrimSpace(attack)
+		if attack == "sign" {
+			invalidSignature = true
+			log.Printf("Configured attack: Invalid Signature")
+		} else if attack == "crash" {
+			crash = true
+			log.Printf("Configured attack: Crash")
+		} else if attack == "time" {
+			timing = true
+			log.Printf("Configured attack: Timing (delay: %dms)", timingDelayMs)
+		} else if strings.HasPrefix(attack, "dark(") && strings.HasSuffix(attack, ")") {
+			// Parse dark(ni, nj) format
+			inner := strings.TrimPrefix(attack, "dark(")
+			inner = strings.TrimSuffix(inner, ")")
+			targets := strings.Split(inner, ",")
+			for _, target := range targets {
+				target = strings.TrimSpace(target)
+				if strings.HasPrefix(target, "n") {
+					nodeNum, err := strconv.Atoi(target[1:])
+					if err == nil && nodeNum >= 1 && nodeNum <= len(allNodes) {
+						nodeAddr := allNodes[nodeNum-1]
+						inDarkTargets = append(inDarkTargets, nodeAddr)
+						log.Printf("Configured attack: InDark - target %s", nodeAddr)
+					}
+				}
+			}
+		} else if strings.HasPrefix(attack, "equivocation(") && strings.HasSuffix(attack, ")") {
+			// Parse equivocation(ni, nj) format
+			equivocation = true
+			inner := strings.TrimPrefix(attack, "equivocation(")
+			inner = strings.TrimSuffix(inner, ")")
+			targets := strings.Split(inner, ",")
+			for _, target := range targets {
+				target = strings.TrimSpace(target)
+				if strings.HasPrefix(target, "n") {
+					nodeNum, err := strconv.Atoi(target[1:])
+					if err == nil && nodeNum >= 1 && nodeNum <= len(allNodes) {
+						nodeAddr := allNodes[nodeNum-1]
+						equivocationNodes = append(equivocationNodes, nodeAddr)
+						log.Printf("Configured attack: Equivocation - target %s", nodeAddr)
+					}
+				}
+			}
+		}
+	}
+
+	// Send ConfigureAttack RPC to each byzantine node
+	for _, nodeNum := range byzantineNodes {
+		if nodeNum < 1 || nodeNum > len(allNodes) {
+			continue
+		}
+		nodeAddr := allNodes[nodeNum-1]
+		conn, err := utils.Connect(nodeAddr)
+		if err != nil {
+			log.Printf("Failed to connect to %s for ConfigureAttack: %v", nodeAddr, err)
+			continue
+		}
+		defer conn.Close()
+
+		pbftClient := proto.NewPbftClient(conn)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+
+		configReq := &proto.ConfigureAttackRequest{
+			InvalidSignature:  invalidSignature,
+			Crash:             crash,
+			InDarkTargets:     inDarkTargets,
+			Timing:            timing,
+			TimingDelayMs:     timingDelayMs,
+			Equivocation:      equivocation,
+			EquivocationNodes: equivocationNodes,
+		}
+
+		_, err = pbftClient.ConfigureAttack(ctx, configReq)
+		cancel()
+		if err != nil {
+			log.Printf("Error configuring attack on %s: %v", nodeAddr, err)
+		} else {
+			log.Printf("Successfully configured attacks on %s", nodeAddr)
+		}
+	}
+
+	// Reset attack configuration for non-byzantine nodes
+	for i := 1; i <= len(allNodes); i++ {
+		isByzantine := false
+		for _, byzNodeNum := range byzantineNodes {
+			if i == byzNodeNum {
+				isByzantine = true
+				break
+			}
+		}
+		if !isByzantine {
+			nodeAddr := allNodes[i-1]
+			conn, err := utils.Connect(nodeAddr)
+			if err != nil {
+				continue
+			}
+			defer conn.Close()
+
+			pbftClient := proto.NewPbftClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+
+			// Reset all attacks to false
+			configReq := &proto.ConfigureAttackRequest{
+				InvalidSignature:  false,
+				Crash:             false,
+				InDarkTargets:     []string{},
+				Timing:            false,
+				TimingDelayMs:     0,
+				Equivocation:      false,
+				EquivocationNodes: []string{},
+			}
+
+			_, err = pbftClient.ConfigureAttack(ctx, configReq)
+			cancel()
+			if err != nil {
+				log.Printf("Error resetting attack config on %s: %v", nodeAddr, err)
+			}
+		}
+	}
 }
 
 func configureNodes(nodes map[int]bool) {
@@ -411,7 +619,7 @@ func configureNodes(nodes map[int]bool) {
 	}
 }
 
-func examineNodes(nodes []string) {
+func examineNodes(nodes []string, stopChan chan<- struct{}) {
 	reader := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Println("\n-- Enter a command --")
@@ -441,6 +649,8 @@ func examineNodes(nodes []string) {
 		case "4":
 			utils.CallPrintView(nodes)
 		case "5":
+			// Signal to stop transaction processing
+			close(stopChan)
 			return
 		case "6":
 			utils.CallKillLeader(nodes)
@@ -474,17 +684,25 @@ func examineNodes(nodes []string) {
 	}
 }
 
-func segmentAndRunTransactions(transactions TransactionSet, clientListener *ClientServer, nodes []string) {
+func segmentAndRunTransactions(transactions TransactionSet, clientListener *ClientServer, nodes []string, stopChan <-chan struct{}) {
 	var batchTransactions []TransactionInfo
 
 	for _, tx := range transactions.transactions {
+		// Check if stop signal received
+		select {
+		case <-stopChan:
+			log.Printf("Stopping transaction processing for set %s", transactions.id)
+			return
+		default:
+		}
+
 		if tx.fromId == "LF" && tx.toId == "LF" && tx.amount == 0 {
 			//log.Printf("Segmenting transactions at index %d\n", i)
 			fireTransactionsInParallel(TransactionSet{
 				id:           transactions.id,
 				transactions: batchTransactions,
 				nodes:        transactions.nodes,
-			}, clientListener, nodes)
+			}, clientListener, nodes, stopChan)
 			batchTransactions = []TransactionInfo{}
 			utils.CallKillLeader(nodes)
 			continue
@@ -497,7 +715,7 @@ func segmentAndRunTransactions(transactions TransactionSet, clientListener *Clie
 			id:           transactions.id,
 			transactions: batchTransactions,
 			nodes:        transactions.nodes,
-		}, clientListener, nodes)
+		}, clientListener, nodes, stopChan)
 	}
 }
 
@@ -574,14 +792,24 @@ func main() {
 
 	scanner := bufio.NewScanner(os.Stdin)
 
-	for set, transactions := range transactionSets {
-		fmt.Printf("Press 'y' to process Set %d, or 'n' to exit: ", set+1)
+	for _, transactions := range transactionSets {
+		fmt.Printf("Press 'y' to process Set %s, or 'n' to exit: ", transactions.id)
 		scanner.Scan()
 		input := scanner.Text()
 		if strings.ToLower(input) == "y" {
 			configureNodes(transactions.nodes)
-			segmentAndRunTransactions(transactions, clientServer, nodes)
-			examineNodes(nodes)
+			// Configure attacks before processing the set
+			configureAttacks(transactions.byzantine, transactions.attacks, nodes)
+
+			// Channel to signal stopping transaction processing
+			stopChan := make(chan struct{})
+
+			// Start transaction processing in a goroutine
+			go segmentAndRunTransactions(transactions, clientServer, nodes, stopChan)
+
+			// Examine nodes - when user exits, stopChan will be closed
+			examineNodes(nodes, stopChan)
+
 			utils.CallResetState(nodes)
 		} else {
 			log.Println("Exiting...")

@@ -42,6 +42,10 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 }
 
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		s.Mu.RUnlock()
@@ -113,11 +117,22 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 			return nil, fmt.Errorf("entry digest changed")
 		}
 		currentEntry.CommitCert = cert
-		currentEntry.State = Committed
+		// Only update state if current state is less than Committed
+		if currentEntry.State < Committed {
+			currentEntry.State = Committed
+		} else if currentEntry.State > Committed {
+			log.Printf("[Primary %s] Commit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+		}
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting CommitCertificate", myNodeId, v, n)
+
 		for _, peerAddr := range peers {
+			// Attack: In-Dark - don't send to certain nodes
+			if !s.shouldSendToInDark(peerAddr) {
+				log.Printf("[Primary %s] ATTACK: InDark - not broadcasting CommitCert to %s", myNodeId, peerAddr)
+				continue
+			}
 			go s.broadcastCommitCert(peerAddr, cert)
 		}
 	}
@@ -126,6 +141,10 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 }
 
 func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.CommitCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert: %+v", cert))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
@@ -169,18 +188,17 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		return nil, fmt.Errorf("entry digest changed during CommitCert processing")
 	}
 	currentEntry.CommitCert = cert
-	currentEntry.State = Committed // Always set to Committed when receiving certificate
+	// Only update state if current state is less than Committed
+	if currentEntry.State < Committed {
+		currentEntry.State = Committed
+	} else if currentEntry.State > Committed {
+		log.Printf("[Node %s] BroadcastCommitCert: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+	}
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
-	// SIMPLIFIED: Always stop timer and trigger execution
-	s.Mu.Lock()
-	if s.requestTimer != nil {
-		s.stopRequestTimer()
-	}
-	s.Mu.Unlock()
-
+	// SIMPLIFIED: Trigger execution (timer will be stopped after execution)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()
@@ -195,19 +213,28 @@ func (s *PbftServer) tryExecutePending() {
 		s.Mu.RUnlock()
 
 		entry, ok := s.getLogEntry(nextSeq)
+
+		s.LogMu.Lock()
+		for i := nextSeq - 1; i >= 1; i-- {
+			previousEntry, ok := s.Log[i]
+			if ok {
+				previousEntry.State = Executed
+			}
+		}
+		s.LogMu.Unlock()
+
 		if !ok {
 			return
 		}
 
 		s.LogMu.RLock()
 		entryState := entry.State
-		s.LogMu.RUnlock()
 
 		if entryState < Committed {
+			s.LogMu.RUnlock()
 			return
 		}
 
-		s.LogMu.RLock()
 		request := entry.Request
 		s.LogMu.RUnlock()
 
@@ -221,9 +248,24 @@ func (s *PbftServer) tryExecutePending() {
 		s.LastExecSeq = nextSeq
 		s.Mu.Unlock()
 
+		// Update log entry state to Executed (grab write lock to prevent race)
+		s.LogMu.Lock()
+		currentEntry, ok := s.Log[nextSeq]
+		if ok {
+			currentEntry.State = Executed
+		}
+		s.LogMu.Unlock()
+
 		log.Printf("[Node: %s] Executed seq %d. Result: %v, Message: %s", s.NodeId, nextSeq, result, message)
 
-		// Send reply to client (skip for null requests)
+		// Stop request timer after successful execution (shows progress)
+		s.Mu.Lock()
+		if s.requestTimer != nil {
+			s.stopRequestTimer()
+		}
+		s.Mu.Unlock()
+
+		// Send reply to client (skip for null requests) - only after execution
 		if request.ClientId != "null" {
 			go s.sendReplyToClient(request, result, message)
 		}
