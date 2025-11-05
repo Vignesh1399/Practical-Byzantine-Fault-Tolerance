@@ -84,6 +84,10 @@ func (s *PbftServer) broadcastViewChange(peer string, msg *proto.ViewChangeReque
 }
 
 func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ViewChange: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
 	log.Printf("[Node %s] Received ViewChange from %s for v=%d (My View: %d, State: %s)", s.NodeId, request.ReplicaId, v, s.CurrentView, s.State)
@@ -306,6 +310,11 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 }
 
 func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugNewView = append(s.DebugNewView, fmt.Sprintf("NewView: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("NewView: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
 	log.Printf("[Node %s] Received NewView from %s for v=%d", s.NodeId, request.ReplicaId, v)

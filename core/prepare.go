@@ -28,6 +28,10 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 }
 
 func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Prepare: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting Prepare. State: %s, CurrentView: %d, RequestView: %d", s.NodeId, s.State, s.CurrentView, request.View)
@@ -139,6 +143,10 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 }
 
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastPrepareCert: %+v", cert))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()

@@ -28,6 +28,11 @@ func (s *PbftServer) sendPrePrepare(peer string, request *proto.PrePrepareReques
 }
 
 func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("PrePrepare: %+v", request))
+	s.Mu.Unlock()
+
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting PrePrepare. State: %s, CurrentView: %d, RequestView: %d",

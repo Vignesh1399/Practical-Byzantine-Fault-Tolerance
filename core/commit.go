@@ -42,6 +42,10 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 }
 
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit: %+v", request))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		s.Mu.RUnlock()
@@ -137,6 +141,10 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 }
 
 func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.CommitCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert: %+v", cert))
+	s.Mu.Unlock()
 	s.Mu.RLock()
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
