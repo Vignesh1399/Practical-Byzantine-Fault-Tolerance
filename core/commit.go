@@ -208,6 +208,14 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		}
 	}
 
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not accepting FastCommit", s.NodeId)
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
+		return nil, fmt.Errorf("crash attack")
+	}
+
 	// Re-get entry with write lock to ensure we modify the current entry in map
 	s.LogMu.Lock()
 	currentEntry, ok := s.Log[n]
@@ -255,6 +263,9 @@ func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto
 	if s.shouldCrash() {
 		log.Printf("[Node %s] ATTACK: Crash - not accepting FastCommit", s.NodeId)
 		s.Mu.RUnlock()
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
 		return nil, fmt.Errorf("crash attack")
 	}
 

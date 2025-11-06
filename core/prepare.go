@@ -179,6 +179,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	log.Printf("[Node: %s] Received PrepareCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)
+
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -236,13 +237,17 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 		s.LogMu.Unlock()
 		return nil, fmt.Errorf("entry digest changed during PrepareCert processing")
 	}
-	currentEntry.PrepareCert = cert
 	// Attack: Crash - Backup doesn't update status to Prepared or send Commit vote
 	if s.shouldCrash() {
 		log.Printf("[Node %s] ATTACK: Crash - not updating status to Prepared or sending Commit vote (backup)", myNodeId)
 		s.LogMu.Unlock()
-		return &emptypb.Empty{}, nil
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
+		return nil, fmt.Errorf("crash attack")
 	}
+
+	currentEntry.PrepareCert = cert
 	// Only update state if current state is less than Prepared
 	if currentEntry.State < Prepared {
 		currentEntry.State = Prepared
@@ -425,6 +430,7 @@ func (s *PbftServer) handleOptimisticTimeout(n int64, v int64) {
 				currentEntry.State = Prepared
 			}
 		}
+		s.Log[n] = currentEntry
 		s.LogMu.Unlock()
 
 		// Broadcast PrepareCertificate

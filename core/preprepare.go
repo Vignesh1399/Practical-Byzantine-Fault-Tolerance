@@ -111,6 +111,9 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	// Attack: Crash - Backup doesn't send Prepare messages
 	if s.shouldCrash() {
 		log.Printf("[Node %s] ATTACK: Crash - not sending Prepare message (backup)", myNodeId)
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
 		return &emptypb.Empty{}, nil
 	}
 
