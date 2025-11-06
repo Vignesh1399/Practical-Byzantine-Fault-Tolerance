@@ -400,6 +400,10 @@ func (s *PbftServer) tryExecutePending() {
 		if s.requestTimer != nil {
 			s.stopRequestTimer()
 		}
+		// if pending requests are not executed, start request timer
+		if s.LastExecSeq < s.SequenceNumber {
+			s.startRequestTimer()
+		}
 		s.Mu.Unlock()
 
 		// Send reply to client (skip for null requests) - only after execution
