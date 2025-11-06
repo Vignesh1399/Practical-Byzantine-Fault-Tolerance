@@ -200,7 +200,7 @@ func SubmitTransaction(
 	read bool,
 	replyChan chan *proto.Reply,
 	replies map[int64]map[string]bool,
-	replyMessages map[int64]map[string]int,
+	replyMessages map[int64]map[string]map[string]int, // timestamp -> message -> replicaId -> count
 	replyMu *sync.RWMutex,
 ) error {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
@@ -244,8 +244,10 @@ func SubmitTransaction(
 			// Check quorum for read requests
 			if read {
 				foundQuorum := false
-				for _, count := range tsReplyMessages {
-					if count >= neededReplies {
+				for _, replicaMap := range tsReplyMessages {
+					// Count unique replicas for this message
+					uniqueReplicas := len(replicaMap)
+					if uniqueReplicas >= neededReplies {
 						foundQuorum = true
 						break
 					}
@@ -272,10 +274,13 @@ func SubmitTransaction(
 				replies[timestamp] = make(map[string]bool)
 			}
 			if replyMessages[timestamp] == nil {
-				replyMessages[timestamp] = make(map[string]int)
+				replyMessages[timestamp] = make(map[string]map[string]int)
+			}
+			if replyMessages[timestamp][r.Message] == nil {
+				replyMessages[timestamp][r.Message] = make(map[string]int)
 			}
 			replies[timestamp][r.ReplicaId] = r.Result
-			replyMessages[timestamp][r.Message]++
+			replyMessages[timestamp][r.Message][r.ReplicaId]++
 			replyMu.Unlock()
 		case <-timeoutCtx.Done():
 			replyMu.RLock()
@@ -394,8 +399,8 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 
 	// Global reply channel and maps per timestamp (shared across all SubmitTransaction calls)
 	replyChannels := make(map[int64]chan *proto.Reply)
-	replies := make(map[int64]map[string]bool)      // timestamp -> replicaId -> result
-	replyMessages := make(map[int64]map[string]int) // timestamp -> message -> count
+	replies := make(map[int64]map[string]bool)                 // timestamp -> replicaId -> result
+	replyMessages := make(map[int64]map[string]map[string]int) // timestamp -> message -> replicaId -> count
 	var replyMu sync.RWMutex
 
 	var wg sync.WaitGroup
@@ -441,7 +446,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 					replyChan = make(chan *proto.Reply, (3*f)+1)
 					replyChannels[timestamp] = replyChan
 					replies[timestamp] = make(map[string]bool)
-					replyMessages[timestamp] = make(map[string]int)
+					replyMessages[timestamp] = make(map[string]map[string]int)
 				}
 				replyMu.Unlock()
 
