@@ -198,6 +198,10 @@ func SubmitTransaction(
 	timestamp int64,
 	f int,
 	read bool,
+	replyChan chan *proto.Reply,
+	replies map[int64]map[string]bool,
+	replyMessages map[int64]map[string]int,
+	replyMu *sync.RWMutex,
 ) error {
 	//log.Printf("Client '%s' is submitting transaction: %s -> %s, Amount: %d\n", c.id, c.id, toId, amount)
 	tx := &proto.Transaction{FromClientId: client.Id, ToClientId: toId, Amount: amount}
@@ -214,17 +218,7 @@ func SubmitTransaction(
 	}
 	request.Signature = sig
 
-	replyChan := make(chan *proto.Reply, (3*f)+1)
-	client.Mu.Lock()
-	client.PendingRequests[timestamp] = replyChan
-	client.Mu.Unlock()
-
-	defer func() {
-		client.Mu.Lock()
-		delete(client.PendingRequests, timestamp)
-		client.Mu.Unlock()
-	}()
-
+	// Send the request
 	if !read {
 		_, err = pbftClient.ClientRequest(ctx, request)
 	} else {
@@ -234,43 +228,65 @@ func SubmitTransaction(
 		return fmt.Errorf("client %s, failed to submit transaction: %w", client.Id, err)
 	}
 
-	replies := make(map[string]bool)
-	replyMessages := make(map[string]int)
+	// Wait for replies and update the global maps
 	neededReplies := 2*f + 1
-
 	timeoutCtx, cancel := context.WithTimeout(context.Background(), client.Timeout)
 	defer cancel()
 
-	for len(replies) < neededReplies {
+	for {
+		// Check if we have enough replies using the global maps
+		replyMu.RLock()
+		tsReplies := replies[timestamp]
+		tsReplyMessages := replyMessages[timestamp]
+		replyMu.RUnlock()
+
+		if tsReplies != nil && len(tsReplies) >= neededReplies {
+			// Check quorum for read requests
+			if read {
+				foundQuorum := false
+				for _, count := range tsReplyMessages {
+					if count >= neededReplies {
+						foundQuorum = true
+						break
+					}
+				}
+				if !foundQuorum {
+					// Continue waiting for more replies
+				} else {
+					return nil
+				}
+			} else {
+				// For write requests, we just need 2f+1 replies
+				return nil
+			}
+		}
+
 		select {
 		case r := <-replyChan:
 			if !r.Result {
 				continue
 			}
-			replies[r.ReplicaId] = r.Result
-			replyMessages[r.Message]++
-		case <-timeoutCtx.Done():
-			return fmt.Errorf("client %s timeout waiting for %d replies(got %d)", client.Id, neededReplies, len(replies))
-
-		}
-	}
-	// check if atleast 2f+1 reply message are same comparing all messages in reply Messages map
-	if read {
-		foundQuorum := false
-		for _, count := range replyMessages {
-			if count >= neededReplies {
-				foundQuorum = true
-				break
+			// Update the global maps
+			replyMu.Lock()
+			if replies[timestamp] == nil {
+				replies[timestamp] = make(map[string]bool)
 			}
-		}
-
-		if !foundQuorum {
-			return fmt.Errorf("client %s could not get a quorum of matching replies (ts: %d)", client.Id, timestamp)
+			if replyMessages[timestamp] == nil {
+				replyMessages[timestamp] = make(map[string]int)
+			}
+			replies[timestamp][r.ReplicaId] = r.Result
+			replyMessages[timestamp][r.Message]++
+			replyMu.Unlock()
+		case <-timeoutCtx.Done():
+			replyMu.RLock()
+			gotReplies := 0
+			if tsReplies != nil {
+				gotReplies = len(tsReplies)
+			}
+			replyMu.RUnlock()
+			return fmt.Errorf("client %s timeout waiting for %d replies (got %d)", client.Id, neededReplies, gotReplies)
 		}
 	}
-
-	// log.Printf("[Client %s] Transaction SUCCESS (ts: %d). Got %d/%d replies.", client.Id, timestamp, len(replies), neededReplies)
-	return nil
 }
 
 func SubmitReadOnlyToAllReplicas(
@@ -376,6 +392,12 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 	numNodes := len(nodes)
 	f := (numNodes - 1) / 3
 
+	// Global reply channel and maps per timestamp (shared across all SubmitTransaction calls)
+	replyChannels := make(map[int64]chan *proto.Reply)
+	replies := make(map[int64]map[string]bool)      // timestamp -> replicaId -> result
+	replyMessages := make(map[int64]map[string]int) // timestamp -> message -> count
+	var replyMu sync.RWMutex
+
 	var wg sync.WaitGroup
 
 	for ClientId, clientTxs := range clientTxsInSet {
@@ -411,6 +433,37 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 						continue
 					}
 				}
+
+				// Create global reply channel and maps for this timestamp (if not already created)
+				replyMu.Lock()
+				replyChan, exists := replyChannels[timestamp]
+				if !exists {
+					replyChan = make(chan *proto.Reply, (3*f)+1)
+					replyChannels[timestamp] = replyChan
+					replies[timestamp] = make(map[string]bool)
+					replyMessages[timestamp] = make(map[string]int)
+				}
+				replyMu.Unlock()
+
+				// Store channel in client's PendingRequests for ClientReply handler
+				client.Mu.Lock()
+				client.PendingRequests[timestamp] = replyChan
+				client.Mu.Unlock()
+
+				// Clean up after transaction completes
+				defer func() {
+					replyMu.Lock()
+					delete(replyChannels, timestamp)
+					delete(replies, timestamp)
+					delete(replyMessages, timestamp)
+					close(replyChan)
+					replyMu.Unlock()
+
+					client.Mu.Lock()
+					delete(client.PendingRequests, timestamp)
+					client.Mu.Unlock()
+				}()
+
 				// Regular write requests: try primary first (based on cached view), then broadcast if it fails
 				success := false
 
@@ -435,7 +488,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 					if err == nil {
 						pbftClient := proto.NewPbftClient(conn)
 						ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-						err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+						err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
 						conn.Close()
 						cancel()
 						if err == nil {
@@ -450,7 +503,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 								}
 								pbftClient := proto.NewPbftClient(conn)
 								ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-								err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+								err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
 								conn.Close()
 								cancel()
 								if err == nil {
@@ -469,7 +522,7 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 							}
 							pbftClient := proto.NewPbftClient(conn)
 							ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-							err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+							err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
 							conn.Close()
 							cancel()
 							if err == nil {
@@ -688,6 +741,7 @@ func examineNodes(nodes []string, stopChan chan<- struct{}) {
 		case "5":
 			// Signal to stop transaction processing
 			close(stopChan)
+			time.Sleep(2 * time.Second)
 			return
 		case "6":
 			utils.CallKillLeader(nodes)
