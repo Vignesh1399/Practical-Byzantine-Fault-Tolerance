@@ -365,6 +365,23 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 
 	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
 
+	// Erase log of all nodes - clear the entire log before processing reproposals
+	s.LogMu.Lock()
+	log.Printf("[Node %s] Erasing log before processing NewView reproposals (clearing %d entries)", myNodeId, len(s.Log))
+	s.Log = make(map[int64]*PbftLogEntry)
+	s.LogMu.Unlock()
+
+	// Also clear vote collectors since we're starting fresh
+	s.PrepareCollectorsMu.Lock()
+	log.Printf("[Node %s] Erasing PrepareCollectors (clearing %d collectors)", myNodeId, len(s.PrepareCollectors))
+	s.PrepareCollectors = make(map[int64]*VoteCollector)
+	s.PrepareCollectorsMu.Unlock()
+
+	s.CommitCollectorsMu.Lock()
+	log.Printf("[Node %s] Erasing CommitCollectors (clearing %d collectors)", myNodeId, len(s.CommitCollectors))
+	s.CommitCollectors = make(map[int64]*VoteCollector)
+	s.CommitCollectorsMu.Unlock()
+
 	// Calculate max reproposal sequence number Before changing state, preven conflict with client requests
 	maxReproposalSeq := int64(0)
 	for _, pp := range request.ReproposalSet {
@@ -386,10 +403,10 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	if maxReproposalSeq > minSeqNumber {
 		minSeqNumber = maxReproposalSeq
 	}
-	if minSeqNumber > s.SequenceNumber {
-		log.Printf("[Node %s] NEW-VIEW Updating SequenceNumber from %d to %d (LastExecSeq=%d, max reproposal=%d)", s.NodeId, s.SequenceNumber, minSeqNumber, s.LastExecSeq, maxReproposalSeq)
-		s.SequenceNumber = minSeqNumber
-	}
+
+	log.Printf("[Node %s] NEW-VIEW Updating SequenceNumber from %d to %d (LastExecSeq=%d, max reproposal=%d)", s.NodeId, s.SequenceNumber, minSeqNumber, s.LastExecSeq, maxReproposalSeq)
+	s.SequenceNumber = minSeqNumber
+	s.LastExecSeq = 0
 
 	if myNodeId == expectedPrimary {
 		s.State = Primary
@@ -410,15 +427,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			continue
 		}
 
-		// Reset collectors for this sequence number (but keep log entry to avoid races)
-		s.PrepareCollectorsMu.Lock()
-		delete(s.PrepareCollectors, pp.SequenceNumber)
-		s.PrepareCollectorsMu.Unlock()
-
-		s.CommitCollectorsMu.Lock()
-		delete(s.CommitCollectors, pp.SequenceNumber)
-		s.CommitCollectorsMu.Unlock()
-
+		// Collectors are already cleared above, no need to delete individual entries
 		// Create/update log entry from reproposal (overwrites if exists)
 		if pp.Request.ClientId == "null" {
 			log.Printf("[Node %s] Processing NULL re-proposal for gap (v=%d, n=%d)", myNodeId, pp.View, pp.SequenceNumber)
@@ -426,54 +435,13 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 			log.Printf("[Node %s] Processing re-proposal for prepared request (v=%d, n=%d, client=%s)", myNodeId, pp.View, pp.SequenceNumber, pp.Request.ClientId)
 		}
 
-		// Check if entry already exists and validate/preserve state
+		// Create new log entry from reproposal (log was cleared above, so always create new)
 		s.LogMu.Lock()
-		existingEntry, exists := s.Log[pp.SequenceNumber]
-		if exists {
-			// Validate: entry must be at least NoStatus (can't be in invalid state)
-			if existingEntry.State < NoStatus {
-				s.LogMu.Unlock()
-				log.Printf("[Node %s] Rejecting reproposal: Entry n=%d has invalid state %s", myNodeId, pp.SequenceNumber, existingEntry.State)
-				continue
-			}
-			// Preserve higher state if it exists
-			if existingEntry.State > PrePrepared {
-				log.Printf("[Node %s] Reproposal: Entry n=%d already has state %s, preserving it", myNodeId, pp.SequenceNumber, existingEntry.State)
-				newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-				newEntry.State = existingEntry.State
-				newEntry.PrePrepare = pp
-				// Preserve existing certificates
-				if existingEntry.PrepareCert != nil {
-					newEntry.PrepareCert = existingEntry.PrepareCert
-				}
-				if existingEntry.CommitCert != nil {
-					newEntry.CommitCert = existingEntry.CommitCert
-				}
-				s.Log[pp.SequenceNumber] = newEntry
-				s.LogMu.Unlock()
-			} else {
-				// Entry exists but state is <= PrePrepared, update to PrePrepared
-				newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-				newEntry.State = PrePrepared
-				newEntry.PrePrepare = pp
-				// Preserve existing certificates if they exist
-				if existingEntry.PrepareCert != nil {
-					newEntry.PrepareCert = existingEntry.PrepareCert
-				}
-				if existingEntry.CommitCert != nil {
-					newEntry.CommitCert = existingEntry.CommitCert
-				}
-				s.Log[pp.SequenceNumber] = newEntry
-				s.LogMu.Unlock()
-			}
-		} else {
-			// New entry - set to PrePrepared
-			newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
-			newEntry.State = PrePrepared
-			newEntry.PrePrepare = pp
-			s.Log[pp.SequenceNumber] = newEntry
-			s.LogMu.Unlock()
-		}
+		newEntry := NewPbftLogEntry(pp.SequenceNumber, pp.View, pp.Request, pp.Digest)
+		newEntry.State = PrePrepared
+		newEntry.PrePrepare = pp
+		s.Log[pp.SequenceNumber] = newEntry
+		s.LogMu.Unlock()
 
 		// Send Prepare vote to primary
 		prepareMessage := &proto.PrepareRequest{
@@ -494,11 +462,28 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		go s.sendPrepareToCollector(collectorAddr, prepareMessage)
 	}
 
-	// Start request timer for backups during reproposals to ensure primary makes progress
+	// Start request timer for backups only if there are pending requests that need progress
 	s.Mu.Lock()
-	if s.State == Backup && s.requestTimer == nil {
-		log.Printf("[Node %s] NewView reproposals processing- starting request timer for Backup state", s.NodeId)
+	lastExecSeq := s.LastExecSeq
+	s.Mu.Unlock()
+
+	// Check if there are pending requests (log entries > LastExecSeq that aren't Executed)
+	hasPending := false
+	s.LogMu.RLock()
+	for seq, entry := range s.Log {
+		if seq > lastExecSeq && entry.State < Executed {
+			hasPending = true
+			break
+		}
+	}
+	s.LogMu.RUnlock()
+
+	s.Mu.Lock()
+	if s.State == Backup && s.requestTimer == nil && hasPending {
+		log.Printf("[Node %s] NewView reproposals processing- starting request timer for Backup state (has pending requests)", s.NodeId)
 		s.startRequestTimer()
+	} else if s.State == Backup && !hasPending {
+		log.Printf("[Node %s] NewView reproposals processing complete - no pending requests, not starting timer", s.NodeId)
 	}
 	s.Mu.Unlock()
 

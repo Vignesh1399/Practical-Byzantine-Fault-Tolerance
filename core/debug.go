@@ -149,8 +149,8 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 		s.newViewTimer = nil
 	}
 
-	s.RequestTimeout = time.Second + 500*time.Millisecond
-	s.NewViewTimeout = time.Second + 500*time.Millisecond
+	s.RequestTimeout = 2 * time.Second
+	s.NewViewTimeout = 2 * time.Second
 
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
