@@ -332,6 +332,11 @@ func (s *PbftServer) handleOptimisticTimeout(n int64, v int64) {
 	if totalVotes >= totalReplicas {
 		log.Printf("[Primary %s] Optimistic path: All %d replicas agreed (v=%d, n=%d). Broadcasting CommitCertificate directly", s.NodeId, totalReplicas, v, n)
 
+		if s.shouldCrash() {
+			log.Printf("[Primary %s] ATTACK: Crash - not broadcasting FastCommit", myNodeId)
+			return
+		}
+
 		// Mark that we took the optimistic path
 		collector.mu.Lock()
 		collector.tookOptimisticPath = true

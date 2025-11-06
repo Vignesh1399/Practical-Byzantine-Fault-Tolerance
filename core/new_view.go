@@ -187,6 +187,7 @@ func (s *PbftServer) validatePreparedProof(proof *proto.PreparedProof) bool {
 }
 
 func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequest) {
+	s.ExecMu.Lock()
 	s.Mu.Lock()
 	myNodeId := s.NodeId
 	myPrivateKey := s.PrivateKey
@@ -196,6 +197,7 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 
 	reproposalMap := make(map[int64]*proto.PrePrepareRequest)
 	maxPreparedS := s.LastExecSeq
+	s.ExecMu.Unlock()
 
 	for _, votes := range votes {
 		for _, proof := range votes.PreparedProofs {
@@ -399,14 +401,15 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	// Update SequenceNumber Before changing state to Primary
 	// This ensures any new ClientRequest will get a sequence number higher than reproposals
 	// Also ensure SequenceNumber is at least LastExecSeq, already executed don't need reproposal
+	s.ExecMu.Lock()
 	minSeqNumber := s.LastExecSeq
+	s.ExecMu.Unlock()
 	if maxReproposalSeq > minSeqNumber {
 		minSeqNumber = maxReproposalSeq
 	}
 
 	log.Printf("[Node %s] NEW-VIEW Updating SequenceNumber from %d to %d (LastExecSeq=%d, max reproposal=%d)", s.NodeId, s.SequenceNumber, minSeqNumber, s.LastExecSeq, maxReproposalSeq)
 	s.SequenceNumber = minSeqNumber
-	s.LastExecSeq = 0
 
 	if myNodeId == expectedPrimary {
 		s.State = Primary
@@ -463,9 +466,9 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	}
 
 	// Start request timer for backups only if there are pending requests that need progress
-	s.Mu.Lock()
+	s.ExecMu.Lock()
 	lastExecSeq := s.LastExecSeq
-	s.Mu.Unlock()
+	s.ExecMu.Unlock()
 
 	// Check if there are pending requests (log entries > LastExecSeq that aren't Executed)
 	hasPending := false
