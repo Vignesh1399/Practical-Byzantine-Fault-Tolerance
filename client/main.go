@@ -411,35 +411,72 @@ func fireTransactionsInParallel(transactions TransactionSet, clientListener *Cli
 						continue
 					}
 				}
-				// Regular write requests go to primary (with retry logic)
-				index := 0
+				// Regular write requests: try primary first (based on cached view), then broadcast if it fails
 				success := false
+
 				for !success {
-					// Check if stop signal received
 					select {
 					case <-stopChan:
 						log.Printf("Stopping transaction processing for set %s", transactions.id)
 						return
 					default:
 					}
+					// Get cached view
+					client.Mu.RLock()
+					cachedView := client.CurrentView
+					client.Mu.RUnlock()
 
-					conn, err := utils.Connect(nodes[index])
-					if err != nil {
-						//log.Printf("Client %s could not connect to node %s for transaction, error %v\n", client.id, nodes[index], err)
-						index = (index + 1) % len(nodes)
-						continue
-					}
-					pbftClient := proto.NewPbftClient(conn)
-					ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-					err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
-					conn.Close()
-					cancel()
-					if err != nil {
-						//log.Println("Transaction failed", "transaction number", i+1, "client", client.id, "error", err)
-						index = (index + 1) % len(nodes)
+					// Calculate primary based on cached view
+					primaryIndex := int(cachedView) % len(nodes)
+					primaryAddr := nodes[primaryIndex]
+
+					// Try sending to primary first
+					conn, err := utils.Connect(primaryAddr)
+					if err == nil {
+						pbftClient := proto.NewPbftClient(conn)
+						ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
+						err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+						conn.Close()
+						cancel()
+						if err == nil {
+							success = true
+						} else {
+							// Primary failed (e.g., "not primary" error or timeout), broadcast to all
+							// log.Printf("[Client %s] Primary (%s) failed: %v, broadcasting to all nodes", client.Id, primaryAddr, err)
+							for _, nodeAddr := range nodes {
+								conn, err := utils.Connect(nodeAddr)
+								if err != nil {
+									continue
+								}
+								pbftClient := proto.NewPbftClient(conn)
+								ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
+								err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+								conn.Close()
+								cancel()
+								if err == nil {
+									success = true
+									break
+								}
+							}
+						}
 					} else {
-						//log.Println("Transaction reply", reply.GetResult(), "transaction number", i+1, "client", client.id, "success")
-						success = true
+						// Couldn't connect to primary, broadcast to all
+						// log.Printf("[Client %s] Could not connect to primary (%s), broadcasting to all nodes", client.Id, primaryAddr)
+						for _, nodeAddr := range nodes {
+							conn, err := utils.Connect(nodeAddr)
+							if err != nil {
+								continue
+							}
+							pbftClient := proto.NewPbftClient(conn)
+							ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
+							err = SubmitTransaction(ctx, clientListener, client, pbftClient, tx.toId, tx.amount, timestamp, f, false)
+							conn.Close()
+							cancel()
+							if err == nil {
+								success = true
+								break
+							}
+						}
 					}
 				}
 			}
@@ -765,6 +802,7 @@ func main() {
 			Timeout:         2 * time.Second,
 			PrivateKey:      clientKeys[id],
 			PendingRequests: make(map[int64]chan *proto.Reply),
+			CurrentView:     0, // Initialize to 0 (view 0 is the initial view)
 		}
 	}
 

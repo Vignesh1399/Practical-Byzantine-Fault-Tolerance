@@ -34,6 +34,15 @@ func (c *ClientServer) ClientReply(ctx context.Context, reply *pb.Reply) (*empty
 		return &emptypb.Empty{}, nil
 	}
 
+	// Extract and cache view from reply
+	if reply.View >= 0 {
+		client.Mu.Lock()
+		if client.CurrentView < reply.View {
+			client.CurrentView = reply.View
+		}
+		client.Mu.Unlock()
+	}
+
 	c.Mu.RLock()
 	replyChan, ok := client.PendingRequests[reply.Timestamp]
 	c.Mu.RUnlock()

@@ -61,6 +61,8 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit: %+v", request))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	// log received with node seq, view, state replica id
+	log.Printf("[Node: %s] Received Commit from %s for (v=%d, n=%d)", s.NodeId, request.ReplicaId, request.View, request.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -166,6 +168,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert: %+v", cert))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received CommitCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -193,12 +196,6 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	requiredVotes := len(peers) - s.F
 	if len(cert.CommitRequests) < requiredVotes {
 		return nil, fmt.Errorf("insufficient commit votes in certificate")
-	}
-
-	// Validate entry state: must be at least Prepared to process CommitCertificate
-	if entry.State < Prepared {
-		log.Printf("[Node %s] Rejecting BroadcastCommitCert: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
-		return nil, fmt.Errorf("entry state %s is less than Prepared for CommitCertificate", entry.State)
 	}
 
 	// verify digest and signature of commit certificate
@@ -230,6 +227,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	} else if currentEntry.State > Committed {
 		log.Printf("[Node %s] BroadcastCommitCert: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
 	}
+	s.Log[n] = currentEntry
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
@@ -248,6 +246,7 @@ func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastFastCommit: %+v", prepareCert))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received FastCommit for (v=%d, n=%d)", s.NodeId, prepareCert.View, prepareCert.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || prepareCert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")

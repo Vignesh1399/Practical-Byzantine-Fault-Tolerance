@@ -33,6 +33,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Prepare: %+v", request))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received Prepare from %s for (v=%d, n=%d)", s.NodeId, request.ReplicaId, request.View, request.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting Prepare. State: %s, CurrentView: %d, RequestView: %d", s.NodeId, s.State, s.CurrentView, request.View)
 		s.Mu.RUnlock()
@@ -177,6 +178,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastPrepareCert: %+v", cert))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received PrepareCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -249,6 +251,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 	}
 	// Save digest for use after releasing lock
 	commitDigest := currentEntry.Digest
+	s.Log[n] = currentEntry
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)

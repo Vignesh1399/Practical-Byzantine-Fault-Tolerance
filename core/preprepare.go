@@ -34,6 +34,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	s.Mu.Unlock()
 
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received PrePrepare for (v=%d, n=%d)", s.NodeId, request.View, request.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		log.Printf("[Node: %s] Rejecting PrePrepare. State: %s, CurrentView: %d, RequestView: %d",
 			s.NodeId, s.State, s.CurrentView, request.View)
