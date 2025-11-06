@@ -253,6 +253,12 @@ func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto
 		return nil, fmt.Errorf("invalid state/view")
 	}
 
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not accepting FastCommit", s.NodeId)
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("crash attack")
+	}
+
 	myNodeId := s.NodeId
 	peers := s.Peers
 	s.Mu.RUnlock()

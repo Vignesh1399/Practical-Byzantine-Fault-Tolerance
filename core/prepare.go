@@ -115,7 +115,8 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 			// Attack: Crash - Primary doesn't change status to Prepared or broadcast PrepareCertificate
 			if s.shouldCrash() {
 				log.Printf("[Primary %s] ATTACK: Crash - not broadcasting PrepareCertificate", myNodeId)
-				return &emptypb.Empty{}, nil
+				// return an error to the client
+				return nil, fmt.Errorf("crash: not broadcasting PrepareCertificate")
 			}
 
 			// Create PrepareCertificate
@@ -305,6 +306,11 @@ func (s *PbftServer) handleOptimisticTimeout(n int64, v int64) {
 	}
 	totalVotes := len(collector.prepareVotes)
 	collector.mu.Unlock()
+
+	if s.shouldCrash() {
+		log.Printf("[Primary %s] ATTACK: Crash - not broadcasting FastCommit", s.NodeId)
+		return
+	}
 
 	s.Mu.RLock()
 	peers := s.Peers
