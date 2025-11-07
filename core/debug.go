@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	pb "pbft/proto"
 	"time"
 
@@ -36,10 +38,35 @@ func (s *PbftServer) PrintDB(ctx context.Context, request *pb.PrintDBRequest) (*
 func (s *PbftServer) PrintLog(ctx context.Context, request *pb.PrintLogRequest) (*pb.PrintLogResponse, error) {
 	s.Mu.RLock()
 	defer s.Mu.RUnlock()
+	filename := fmt.Sprintf("PrintLog_%s.txt", s.NodeId)
+
+	totalEntries := len(s.DebugLog)
 	var logState string
-	for i, entry := range s.DebugLog {
-		logState += fmt.Sprintf("Log Entry %d: %s\n", i+1, entry)
+
+	// Determine split point
+	splitPoint := totalEntries - 5
+
+	// Write older entries to file
+	logsDir := "logs"
+	os.MkdirAll(logsDir, 0755)
+	filePath := filepath.Join(logsDir, filename)
+
+	file, err := os.Create(filePath)
+	if err != nil {
+		log.Printf("[Node %s] Error creating %s: %v", s.NodeId, filePath, err)
+	} else {
+		defer file.Close()
+		for i := 0; i < totalEntries; i++ {
+			file.WriteString(fmt.Sprintf("Log Entry %d: %s\n", i+1, s.DebugLog[i]))
+		}
+		log.Printf("[Node %s] Wrote %d log entries to %s", s.NodeId, totalEntries, filePath)
 	}
+
+	// Return only last 5 entries
+	for i := max(0, splitPoint); i < totalEntries; i++ {
+		logState += fmt.Sprintf("Log Entry %d: %s\n", i+1, s.DebugLog[i])
+	}
+
 	return &pb.PrintLogResponse{Log: logState}, nil
 }
 
@@ -60,10 +87,35 @@ func (s *PbftServer) PrintStatus(ctx context.Context, request *pb.PrintStatusReq
 func (s *PbftServer) PrintView(ctx context.Context, request *pb.PrintLogRequest) (*pb.PrintLogResponse, error) {
 	s.Mu.RLock()
 	defer s.Mu.RUnlock()
+	// include nodeId in the filename
+	filename := fmt.Sprintf("PrintView_%s.txt", s.NodeId)
+	totalEntries := len(s.DebugNewView)
 	var logState string
-	for i, entry := range s.DebugNewView {
-		logState += fmt.Sprintf("NewView Log Entry %d: %s\n", i+1, entry)
+
+	// Determine split point
+	splitPoint := totalEntries - 5
+
+	// Write older entries to file
+	logsDir := "logs"
+	os.MkdirAll(logsDir, 0755)
+	filePath := filepath.Join(logsDir, filename)
+
+	file, err := os.Create(filePath)
+	if err != nil {
+		log.Printf("[Node %s] Error creating %s: %v", s.NodeId, filePath, err)
+	} else {
+		defer file.Close()
+		for i := 0; i < totalEntries; i++ {
+			file.WriteString(fmt.Sprintf("NewView Log Entry %d: %s\n", i+1, s.DebugNewView[i]))
+		}
+		log.Printf("[Node %s] Wrote %d NewView log entries to %s", s.NodeId, totalEntries, filePath)
 	}
+
+	// Return only last 5 entries
+	for i := max(0, splitPoint); i < totalEntries; i++ {
+		logState += fmt.Sprintf("NewView Log Entry %d: %s\n", i+1, s.DebugNewView[i])
+	}
+
 	return &pb.PrintLogResponse{Log: logState}, nil
 }
 
@@ -97,8 +149,8 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 		s.newViewTimer = nil
 	}
 
-	s.RequestTimeout = time.Second + 500*time.Millisecond
-	s.NewViewTimeout = time.Second + 500*time.Millisecond
+	s.RequestTimeout = 2 * time.Second
+	s.NewViewTimeout = 2 * time.Second
 
 	s.DebugLog = []string{}
 	s.DebugNewView = []string{}
@@ -111,6 +163,7 @@ func (s *PbftServer) ResetState(ctx context.Context, request *emptypb.Empty) (*e
 	s.TimingDelay = 0
 	s.Equivocation = false
 	s.EquivocationNodes = make([]string, 0)
+	s.OptimisticTimeout = 10 * time.Millisecond
 
 	s.AttackMu.Unlock()
 

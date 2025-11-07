@@ -129,6 +129,7 @@ const (
 	Pbft_Commit_FullMethodName               = "/Pbft/Commit"
 	Pbft_BroadcastPrepareCert_FullMethodName = "/Pbft/BroadcastPrepareCert"
 	Pbft_BroadcastCommitCert_FullMethodName  = "/Pbft/BroadcastCommitCert"
+	Pbft_BroadcastFastCommit_FullMethodName  = "/Pbft/BroadcastFastCommit"
 	Pbft_ViewChange_FullMethodName           = "/Pbft/ViewChange"
 	Pbft_NewView_FullMethodName              = "/Pbft/NewView"
 	Pbft_KillRessurrect_FullMethodName       = "/Pbft/KillRessurrect"
@@ -152,6 +153,7 @@ type PbftClient interface {
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastPrepareCert(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	BroadcastCommitCert(ctx context.Context, in *CommitCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	BroadcastFastCommit(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	ViewChange(ctx context.Context, in *ViewChangeRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	NewView(ctx context.Context, in *NewViewRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	KillRessurrect(ctx context.Context, in *KillRessurrectRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -236,6 +238,16 @@ func (c *pbftClient) BroadcastCommitCert(ctx context.Context, in *CommitCertific
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, Pbft_BroadcastCommitCert_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pbftClient) BroadcastFastCommit(ctx context.Context, in *PrepareCertificate, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_BroadcastFastCommit_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +365,7 @@ type PbftServer interface {
 	Commit(context.Context, *CommitRequest) (*emptypb.Empty, error)
 	BroadcastPrepareCert(context.Context, *PrepareCertificate) (*emptypb.Empty, error)
 	BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error)
+	BroadcastFastCommit(context.Context, *PrepareCertificate) (*emptypb.Empty, error)
 	ViewChange(context.Context, *ViewChangeRequest) (*emptypb.Empty, error)
 	NewView(context.Context, *NewViewRequest) (*emptypb.Empty, error)
 	KillRessurrect(context.Context, *KillRessurrectRequest) (*emptypb.Empty, error)
@@ -393,6 +406,9 @@ func (UnimplementedPbftServer) BroadcastPrepareCert(context.Context, *PrepareCer
 }
 func (UnimplementedPbftServer) BroadcastCommitCert(context.Context, *CommitCertificate) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BroadcastCommitCert not implemented")
+}
+func (UnimplementedPbftServer) BroadcastFastCommit(context.Context, *PrepareCertificate) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BroadcastFastCommit not implemented")
 }
 func (UnimplementedPbftServer) ViewChange(context.Context, *ViewChangeRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ViewChange not implemented")
@@ -567,6 +583,24 @@ func _Pbft_BroadcastCommitCert_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PbftServer).BroadcastCommitCert(ctx, req.(*CommitCertificate))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Pbft_BroadcastFastCommit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrepareCertificate)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).BroadcastFastCommit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_BroadcastFastCommit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).BroadcastFastCommit(ctx, req.(*PrepareCertificate))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -785,6 +819,10 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BroadcastCommitCert",
 			Handler:    _Pbft_BroadcastCommitCert_Handler,
+		},
+		{
+			MethodName: "BroadcastFastCommit",
+			Handler:    _Pbft_BroadcastFastCommit_Handler,
 		},
 		{
 			MethodName: "ViewChange",

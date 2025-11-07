@@ -26,6 +26,20 @@ func (s *PbftServer) broadcastCommitCert(peer string, cert *proto.CommitCertific
 	}
 }
 
+func (s *PbftServer) broadcastFastCommit(peer string, prepareCert *proto.PrepareCertificate) {
+	client, ok := s.Connections[peer]
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*100)
+	defer cancel()
+
+	_, err := client.BroadcastFastCommit(ctx, prepareCert)
+	if err != nil {
+		log.Printf("[Node: %s] Error broadcasting FastCommit to %s: %v", s.NodeId, peer, err)
+	}
+}
+
 func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.CommitRequest) {
 	client, ok := s.Connections[collectorAddr]
 	if !ok {
@@ -47,6 +61,8 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit: %+v", request))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	// log received with node seq, view, state replica id
+	log.Printf("[Node: %s] Received Commit from %s for (v=%d, n=%d)", s.NodeId, request.ReplicaId, request.View, request.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || request.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -74,6 +90,12 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	}
 	if !bytes.Equal(entry.Digest, request.Digest) {
 		return nil, fmt.Errorf("digest mismatch")
+	}
+
+	// Validate entry state: must be at least Prepared to process Commit
+	if entry.State < Prepared {
+		log.Printf("[Node: %s] Rejecting Commit: Entry n=%d has state %s, expected at least Prepared", myNodeId, n, entry.State)
+		return nil, fmt.Errorf("entry state %s is less than Prepared for Commit", entry.State)
 	}
 
 	// SIMPLIFIED: Collect vote (ignore duplicates silently)
@@ -146,6 +168,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert: %+v", cert))
 	s.Mu.Unlock()
 	s.Mu.RLock()
+	log.Printf("[Node: %s] Received CommitCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)
 	if IsDead(s.State) || s.State == ViewChanging || cert.View != s.CurrentView {
 		s.Mu.RUnlock()
 		return nil, fmt.Errorf("invalid state/view")
@@ -169,10 +192,28 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 		return nil, fmt.Errorf("digest mismatch in CommitCert")
 	}
 
-	// Validate certificate
+	// Normal path: validate CommitCertificate has enough Commit votes
 	requiredVotes := len(peers) - s.F
 	if len(cert.CommitRequests) < requiredVotes {
 		return nil, fmt.Errorf("insufficient commit votes in certificate")
+	}
+
+	// verify digest and signature of commit certificate
+	for _, request := range cert.CommitRequests {
+		if !bytes.Equal(request.Digest, entryDigest) {
+			return nil, fmt.Errorf("digest mismatch in CommitRequest")
+		}
+		if !utils.VerifyCommit(request, s.PublicKeys[request.ReplicaId]) {
+			return nil, fmt.Errorf("invalid Commit signature in CommitRequest")
+		}
+	}
+
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not accepting FastCommit", s.NodeId)
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
+		return nil, fmt.Errorf("crash attack")
 	}
 
 	// Re-get entry with write lock to ensure we modify the current entry in map
@@ -194,11 +235,121 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 	} else if currentEntry.State > Committed {
 		log.Printf("[Node %s] BroadcastCommitCert: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
 	}
+	s.Log[n] = currentEntry
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
 	// SIMPLIFIED: Trigger execution (timer will be stopped after execution)
+	s.ExecMu.Lock()
+	s.tryExecutePending()
+	s.ExecMu.Unlock()
+
+	return &emptypb.Empty{}, nil
+}
+
+func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto.PrepareCertificate) (*emptypb.Empty, error) {
+	// Add to debug log
+	s.Mu.Lock()
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastFastCommit: %+v", prepareCert))
+	s.Mu.Unlock()
+	s.Mu.RLock()
+	log.Printf("[Node: %s] Received FastCommit for (v=%d, n=%d)", s.NodeId, prepareCert.View, prepareCert.SequenceNumber)
+	if IsDead(s.State) || s.State == ViewChanging || prepareCert.View != s.CurrentView {
+		s.Mu.RUnlock()
+		return nil, fmt.Errorf("invalid state/view")
+	}
+
+	if s.shouldCrash() {
+		log.Printf("[Node %s] ATTACK: Crash - not accepting FastCommit", s.NodeId)
+		s.Mu.RUnlock()
+		s.Mu.Lock()
+		s.stopRequestTimer()
+		s.Mu.Unlock()
+		return nil, fmt.Errorf("crash attack")
+	}
+
+	myNodeId := s.NodeId
+	peers := s.Peers
+	s.Mu.RUnlock()
+
+	n := prepareCert.SequenceNumber
+	v := prepareCert.View
+
+	// Validate entry exists and get digest (read-only check)
+	entry, ok := s.getLogEntry(n)
+	if !ok {
+		log.Printf("[Node %s] No log entry %d for FastCommit", myNodeId, n)
+		return nil, fmt.Errorf("no log entry for n=%d", n)
+	}
+	entryDigest := entry.Digest
+	if !bytes.Equal(entryDigest, prepareCert.Digest) {
+		return nil, fmt.Errorf("digest mismatch in PrepareCert")
+	}
+
+	// Validate entry state: must be at least PrePrepared for fast commit
+	if entry.State < PrePrepared {
+		log.Printf("[Node %s] Rejecting BroadcastFastCommit: Entry n=%d has state %s, expected at least PrePrepared", myNodeId, n, entry.State)
+		return nil, fmt.Errorf("entry state %s is less than PrePrepared for FastCommit", entry.State)
+	}
+
+	// Verify PrepareCertificate has 3f+1 votes (required for fast commit/optimistic path)
+	totalReplicas := len(peers)
+	if len(prepareCert.PrepareRequests) < totalReplicas {
+		return nil, fmt.Errorf("insufficient prepare votes in fast commit: got %d, need %d", len(prepareCert.PrepareRequests), totalReplicas)
+	}
+
+	// Verify each Prepare vote signature
+	for _, prepareReq := range prepareCert.PrepareRequests {
+		replicaPubKey, ok := s.PublicKeys[prepareReq.ReplicaId]
+		if !ok {
+			return nil, fmt.Errorf("unknown replica %s in PrepareCertificate", prepareReq.ReplicaId)
+		}
+		if !utils.VerifyPrepare(prepareReq, replicaPubKey) {
+			return nil, fmt.Errorf("invalid Prepare signature from replica %s", prepareReq.ReplicaId)
+		}
+		if !bytes.Equal(entryDigest, prepareReq.Digest) {
+			return nil, fmt.Errorf("digest mismatch in Prepare vote from replica %s", prepareReq.ReplicaId)
+		}
+		if prepareReq.View != v || prepareReq.SequenceNumber != n {
+			return nil, fmt.Errorf("view/sequence mismatch in Prepare vote from replica %s", prepareReq.ReplicaId)
+		}
+	}
+
+	// Re-get entry with write lock to ensure we modify the current entry in map
+	s.LogMu.Lock()
+	currentEntry, ok := s.Log[n]
+	if !ok {
+		s.LogMu.Unlock()
+		log.Printf("[Node %s] Entry %d disappeared during FastCommit processing", myNodeId, n)
+		return nil, fmt.Errorf("entry disappeared")
+	}
+	if !bytes.Equal(currentEntry.Digest, entryDigest) {
+		s.LogMu.Unlock()
+		return nil, fmt.Errorf("entry digest changed during FastCommit processing")
+	}
+	currentEntry.PrepareCert = prepareCert
+
+	// Create CommitCertificate with empty CommitRequests (indicates fast commit/optimistic path)
+	commitCert := &proto.CommitCertificate{
+		View:           v,
+		SequenceNumber: n,
+		Digest:         entryDigest,
+		CommitRequests: []*proto.CommitRequest{}, // Empty - indicates fast commit path
+	}
+	currentEntry.CommitCert = commitCert
+
+	// Only update state if current state is less than Committed
+	if currentEntry.State < Committed {
+		currentEntry.State = Committed
+	} else if currentEntry.State > Committed {
+		log.Printf("[Node %s] BroadcastFastCommit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
+	}
+	s.LogMu.Unlock()
+
+	log.Printf("[Node %s] Fast Commit OK (v=%d, n=%d) - using PrepareCertificate with %d votes", myNodeId, v, n, len(prepareCert.PrepareRequests))
+
+	// SIMPLIFIED: Trigger execution (fast commit skips normal Commit phase)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()
@@ -230,8 +381,10 @@ func (s *PbftServer) tryExecutePending() {
 		s.LogMu.RLock()
 		entryState := entry.State
 
+		// Validate entry state: must be at least Committed to execute
 		if entryState < Committed {
 			s.LogMu.RUnlock()
+			log.Printf("[Node: %s] Cannot execute seq %d: Entry has state %s, expected at least Committed", s.NodeId, nextSeq, entryState)
 			return
 		}
 
@@ -262,6 +415,10 @@ func (s *PbftServer) tryExecutePending() {
 		s.Mu.Lock()
 		if s.requestTimer != nil {
 			s.stopRequestTimer()
+		}
+		// if pending requests are not executed, start request timer
+		if s.LastExecSeq < s.SequenceNumber {
+			s.startRequestTimer()
 		}
 		s.Mu.Unlock()
 

@@ -180,7 +180,7 @@ func CallKillLeader(nodes []string) {
 }
 
 func CallResetState(nodes []string) {
-	time.Sleep(2 * time.Second)
+	time.Sleep(1 * time.Second)
 	for _, nodeAddr := range nodes {
 		conn, err := Connect(nodeAddr)
 		if err != nil {

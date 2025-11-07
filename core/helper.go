@@ -33,8 +33,11 @@ func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollecto
 		collector, ok := s.PrepareCollectors[n]
 		if !ok {
 			collector = &VoteCollector{
-				prepareVotes: make(map[string]*proto.PrepareRequest),
-				commitVotes:  make(map[string]*proto.CommitRequest),
+				prepareVotes:             make(map[string]*proto.PrepareRequest),
+				commitVotes:              make(map[string]*proto.CommitRequest),
+				optimisticTimer:          nil,
+				optimisticTimeoutExpired: false,
+				tookOptimisticPath:       false,
 			}
 			s.PrepareCollectors[n] = collector
 		}
@@ -43,8 +46,11 @@ func (s *PbftServer) getOrCreateCollector(n int64, isPrepare bool) *VoteCollecto
 		collector, ok := s.CommitCollectors[n]
 		if !ok {
 			collector = &VoteCollector{
-				prepareVotes: make(map[string]*proto.PrepareRequest),
-				commitVotes:  make(map[string]*proto.CommitRequest),
+				prepareVotes:             make(map[string]*proto.PrepareRequest),
+				commitVotes:              make(map[string]*proto.CommitRequest),
+				optimisticTimer:          nil,
+				optimisticTimeoutExpired: false,
+				tookOptimisticPath:       false,
 			}
 			s.CommitCollectors[n] = collector
 		}

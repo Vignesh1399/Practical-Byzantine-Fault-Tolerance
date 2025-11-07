@@ -19,6 +19,7 @@ type ClientInstance struct {
 	Id              string
 	Timeout         time.Duration
 	PrivateKey      *rsa.PrivateKey
-	Mu              sync.Mutex
+	Mu              sync.RWMutex
 	PendingRequests map[int64]chan *proto.Reply
+	CurrentView     int64 // Cache the current view from replies
 }
