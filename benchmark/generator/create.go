@@ -1,0 +1,155 @@
+package main
+
+import (
+	"encoding/csv"
+	"flag"
+	"fmt"
+	"log"
+	"math/rand"
+	"os"
+	"strconv"
+	"time"
+)
+
+// txWeight defines the name and probability weight of a transaction
+type txWeight struct {
+	txType string
+	weight float64
+}
+
+// Uniform distribution: 20% for each of the 5 transaction types
+var mixUniform = []txWeight{
+	{"bal", 20},
+	{"dc", 20},
+	{"ts", 20},
+	{"amg", 20},
+	{"wc", 20},
+}
+
+// Read-heavy distribution: 60% read-only (Balance) and 10% for each update
+var mixReadHeavy = []txWeight{
+	{"bal", 60},
+	{"dc", 10},
+	{"ts", 10},
+	{"amg", 10},
+	{"wc", 10},
+}
+
+var (
+	hotNames  []string
+	coldNames []string
+	r         *rand.Rand
+)
+
+func main() {
+	totalTx := flag.Int("total", 10000, "Total number of transactions to generate.")
+	mixType := flag.String("mix", "uniform", "Transaction mix: 'uniform' or 'read-heavy'.")
+	outputFile := flag.String("o", "data/load.csv", "Output CSV file name.")
+	hotPercent := flag.Int("hotPercent", 90, "Percentage (0-100) of transactions to target the 'hot' set.")
+
+	totalNames := flag.Int("totalNames", 20000, "Total number of unique customer names (accounts) to use.")
+	hotspotSize := flag.Int("hotspotSize", 100, "Number of names to be considered 'hot' (e.g., 100 for low, 10 for high).")
+
+	flag.Parse()
+
+	if *hotspotSize >= *totalNames {
+		log.Fatalf("-hotspotSize (%d) must be smaller than -totalNames (%d).", *hotspotSize, *totalNames)
+	}
+
+	log.Printf("Generating %d total names...", *totalNames)
+	for i := 1; i <= *hotspotSize; i++ {
+		hotNames = append(hotNames, fmt.Sprintf("C%d", i))
+	}
+	for i := *hotspotSize + 1; i <= *totalNames; i++ {
+		coldNames = append(coldNames, fmt.Sprintf("C%d", i))
+	}
+
+	var selectedMix []txWeight
+	switch *mixType {
+	case "uniform":
+		selectedMix = mixUniform
+		log.Printf("Using 'uniform' (high update) transaction mix.")
+	case "read-heavy":
+		selectedMix = mixReadHeavy
+		log.Printf("Using 'read-heavy' (low update) transaction mix.")
+	default:
+		log.Fatalf("Unknown mix type: %s. Use 'uniform' or 'read-heavy'.", *mixType)
+	}
+
+	log.Printf("Data Contention: %d%% of transactions will access %d hot names (C1 to C%d).", *hotPercent, len(hotNames), *hotspotSize)
+	log.Printf(" %d%% will access %d cold names (C%d to C%d).", 100-*hotPercent, len(coldNames), *hotspotSize+1, *totalNames)
+
+	file, err := os.Create(*outputFile)
+	if err != nil {
+		log.Fatalf("Failed to create file: %v", err)
+	}
+	defer file.Close()
+
+	writer := csv.NewWriter(file)
+	defer writer.Flush()
+
+	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	for i := 0; i < *totalTx; i++ {
+		txType := selectRandomTx(selectedMix)
+		record := generateRecord(txType, *hotPercent)
+		if err := writer.Write(record); err != nil {
+			log.Printf("Warning: failed to write record: %v", err)
+		}
+	}
+
+	log.Printf("Successfully generated %d transactions in '%s'.", *totalTx, *outputFile)
+}
+
+// selectRandomTx uses weighted random selection to pick a transaction type
+func selectRandomTx(mix []txWeight) string {
+	var totalWeight float64
+	for _, tw := range mix {
+		totalWeight += tw.weight
+	}
+
+	choice := r.Float64() * totalWeight
+
+	for _, tw := range mix {
+		if choice < tw.weight {
+			return tw.txType
+		}
+		choice -= tw.weight
+	}
+	return mix[len(mix)-1].txType
+}
+
+// getName is a helper to select a name based on hotspot probability
+func getName(hotPercent int) string {
+	if r.Intn(100) < hotPercent {
+		return hotNames[r.Intn(len(hotNames))]
+	}
+	// Return a random name from the cold set
+	return coldNames[r.Intn(len(coldNames))]
+}
+
+// generateRecord creates a valid CSV row for a given transaction type
+func generateRecord(txType string, hotPercent int) []string {
+	getValue := func() string {
+		return strconv.Itoa(r.Intn(500) + 1)
+	}
+	getTxValue := func() string {
+		return strconv.Itoa(r.Intn(501) - 250)
+	}
+
+	switch txType {
+	case "bal": // bal,name
+		return []string{"bal", getName(hotPercent)}
+	case "dc": // dc,name,value
+		return []string{"dc", getName(hotPercent), getValue()}
+	case "ts": // ts,name,value
+		return []string{"ts", getName(hotPercent), getTxValue()}
+	case "amg": // amg,name1,name2
+		// Amg moves funds from N1 (hot) to N2 (hot/cold)
+		return []string{"amg", getName(hotPercent), getName(50)}
+	case "wc": // wc,name,value
+		return []string{"wc", getName(hotPercent), getValue()}
+	default:
+		return []string{"bal", hotNames[0]}
+	}
+}

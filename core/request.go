@@ -247,6 +247,38 @@ func (s *PbftServer) ReadClientRequest(ctx context.Context, request *proto.Reque
 	return &emptypb.Empty{}, nil
 }
 
+func (s *PbftServer) RegisterClientKeys(ctx context.Context, request *proto.RegisterClientKeysRequest) (*emptypb.Empty, error) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+
+	log.Printf("[Node %s] Registering %d client public keys", s.NodeId, len(request.ClientKeys))
+
+	registeredCount := 0
+	errorCount := 0
+
+	for _, clientKey := range request.ClientKeys {
+		// Parse the PEM-encoded public key
+		publicKey, err := utils.ParsePublicKeyFromPEM(clientKey.PublicKeyPem)
+		if err != nil {
+			log.Printf("[Node %s] Failed to parse public key for client %s: %v", s.NodeId, clientKey.ClientId, err)
+			errorCount++
+			continue
+		}
+
+		// Update the PublicKeys map
+		s.PublicKeys[clientKey.ClientId] = publicKey
+		registeredCount++
+
+		if registeredCount%1000 == 0 {
+			log.Printf("[Node %s] Registered %d client keys so far...", s.NodeId, registeredCount)
+		}
+	}
+
+	log.Printf("[Node %s] Successfully registered %d client keys, %d errors", s.NodeId, registeredCount, errorCount)
+
+	return &emptypb.Empty{}, nil
+}
+
 func (s *PbftServer) sendReplyToClient(request *proto.Request, result bool, message string) {
 	// Attack: Crash - Don't send reply messages to clients (for read-only requests)
 	if s.shouldCrash() {

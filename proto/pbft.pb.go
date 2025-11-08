@@ -1274,6 +1274,102 @@ func (x *ConfigureAttackRequest) GetEquivocationNodes() []string {
 	return nil
 }
 
+type ClientPublicKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	PublicKeyPem  []byte                 `protobuf:"bytes,2,opt,name=public_key_pem,json=publicKeyPem,proto3" json:"public_key_pem,omitempty"` // PEM-encoded public key
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClientPublicKey) Reset() {
+	*x = ClientPublicKey{}
+	mi := &file_proto_pbft_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClientPublicKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClientPublicKey) ProtoMessage() {}
+
+func (x *ClientPublicKey) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClientPublicKey.ProtoReflect.Descriptor instead.
+func (*ClientPublicKey) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ClientPublicKey) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *ClientPublicKey) GetPublicKeyPem() []byte {
+	if x != nil {
+		return x.PublicKeyPem
+	}
+	return nil
+}
+
+type RegisterClientKeysRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientKeys    []*ClientPublicKey     `protobuf:"bytes,1,rep,name=client_keys,json=clientKeys,proto3" json:"client_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterClientKeysRequest) Reset() {
+	*x = RegisterClientKeysRequest{}
+	mi := &file_proto_pbft_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterClientKeysRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterClientKeysRequest) ProtoMessage() {}
+
+func (x *RegisterClientKeysRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_pbft_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterClientKeysRequest.ProtoReflect.Descriptor instead.
+func (*RegisterClientKeysRequest) Descriptor() ([]byte, []int) {
+	return file_proto_pbft_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *RegisterClientKeysRequest) GetClientKeys() []*ClientPublicKey {
+	if x != nil {
+		return x.ClientKeys
+	}
+	return nil
+}
+
 var File_proto_pbft_proto protoreflect.FileDescriptor
 
 const file_proto_pbft_proto_rawDesc = "" +
@@ -1369,9 +1465,15 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\x06timing\x18\x04 \x01(\bR\x06timing\x12&\n" +
 	"\x0ftiming_delay_ms\x18\x05 \x01(\x03R\rtimingDelayMs\x12\"\n" +
 	"\fequivocation\x18\x06 \x01(\bR\fequivocation\x12-\n" +
-	"\x12equivocation_nodes\x18\a \x03(\tR\x11equivocationNodes2A\n" +
+	"\x12equivocation_nodes\x18\a \x03(\tR\x11equivocationNodes\"T\n" +
+	"\x0fClientPublicKey\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12$\n" +
+	"\x0epublic_key_pem\x18\x02 \x01(\fR\fpublicKeyPem\"N\n" +
+	"\x19RegisterClientKeysRequest\x121\n" +
+	"\vclient_keys\x18\x01 \x03(\v2\x10.ClientPublicKeyR\n" +
+	"clientKeys2A\n" +
 	"\x0eClientListener\x12/\n" +
-	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xa4\b\n" +
+	"\vClientReply\x12\x06.Reply\x1a\x16.google.protobuf.Empty\"\x002\xee\b\n" +
 	"\x04Pbft\x123\n" +
 	"\rClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x127\n" +
 	"\x11ReadClientRequest\x12\b.Request\x1a\x16.google.protobuf.Empty\"\x00\x12:\n" +
@@ -1394,7 +1496,8 @@ const file_proto_pbft_proto_rawDesc = "" +
 	"\tPrintView\x12\x10.PrintLogRequest\x1a\x11.PrintLogResponse\x12<\n" +
 	"\n" +
 	"ResetState\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x12B\n" +
-	"\x0fConfigureAttack\x12\x17.ConfigureAttackRequest\x1a\x16.google.protobuf.EmptyB\tZ\a./protob\x06proto3"
+	"\x0fConfigureAttack\x12\x17.ConfigureAttackRequest\x1a\x16.google.protobuf.Empty\x12H\n" +
+	"\x12RegisterClientKeys\x12\x1a.RegisterClientKeysRequest\x1a\x16.google.protobuf.EmptyB\tZ\a./protob\x06proto3"
 
 var (
 	file_proto_pbft_proto_rawDescOnce sync.Once
@@ -1408,30 +1511,32 @@ func file_proto_pbft_proto_rawDescGZIP() []byte {
 	return file_proto_pbft_proto_rawDescData
 }
 
-var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_proto_pbft_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_proto_pbft_proto_goTypes = []any{
-	(*Transaction)(nil),            // 0: Transaction
-	(*Request)(nil),                // 1: Request
-	(*Reply)(nil),                  // 2: Reply
-	(*PrePrepareRequest)(nil),      // 3: PrePrepareRequest
-	(*PrepareRequest)(nil),         // 4: PrepareRequest
-	(*PrepareCertificate)(nil),     // 5: PrepareCertificate
-	(*CommitRequest)(nil),          // 6: CommitRequest
-	(*CommitCertificate)(nil),      // 7: CommitCertificate
-	(*PreparedProof)(nil),          // 8: PreparedProof
-	(*ViewChangeRequest)(nil),      // 9: ViewChangeRequest
-	(*NewViewRequest)(nil),         // 10: NewViewRequest
-	(*KillRessurrectRequest)(nil),  // 11: KillRessurrectRequest
-	(*KillLeaderRequest)(nil),      // 12: KillLeaderRequest
-	(*KillLeaderResponse)(nil),     // 13: KillLeaderResponse
-	(*PrintLogRequest)(nil),        // 14: PrintLogRequest
-	(*PrintLogResponse)(nil),       // 15: PrintLogResponse
-	(*PrintDBRequest)(nil),         // 16: PrintDBRequest
-	(*PrintDBResponse)(nil),        // 17: PrintDBResponse
-	(*PrintStatusRequest)(nil),     // 18: PrintStatusRequest
-	(*PrintStatusResponse)(nil),    // 19: PrintStatusResponse
-	(*ConfigureAttackRequest)(nil), // 20: ConfigureAttackRequest
-	(*emptypb.Empty)(nil),          // 21: google.protobuf.Empty
+	(*Transaction)(nil),               // 0: Transaction
+	(*Request)(nil),                   // 1: Request
+	(*Reply)(nil),                     // 2: Reply
+	(*PrePrepareRequest)(nil),         // 3: PrePrepareRequest
+	(*PrepareRequest)(nil),            // 4: PrepareRequest
+	(*PrepareCertificate)(nil),        // 5: PrepareCertificate
+	(*CommitRequest)(nil),             // 6: CommitRequest
+	(*CommitCertificate)(nil),         // 7: CommitCertificate
+	(*PreparedProof)(nil),             // 8: PreparedProof
+	(*ViewChangeRequest)(nil),         // 9: ViewChangeRequest
+	(*NewViewRequest)(nil),            // 10: NewViewRequest
+	(*KillRessurrectRequest)(nil),     // 11: KillRessurrectRequest
+	(*KillLeaderRequest)(nil),         // 12: KillLeaderRequest
+	(*KillLeaderResponse)(nil),        // 13: KillLeaderResponse
+	(*PrintLogRequest)(nil),           // 14: PrintLogRequest
+	(*PrintLogResponse)(nil),          // 15: PrintLogResponse
+	(*PrintDBRequest)(nil),            // 16: PrintDBRequest
+	(*PrintDBResponse)(nil),           // 17: PrintDBResponse
+	(*PrintStatusRequest)(nil),        // 18: PrintStatusRequest
+	(*PrintStatusResponse)(nil),       // 19: PrintStatusResponse
+	(*ConfigureAttackRequest)(nil),    // 20: ConfigureAttackRequest
+	(*ClientPublicKey)(nil),           // 21: ClientPublicKey
+	(*RegisterClientKeysRequest)(nil), // 22: RegisterClientKeysRequest
+	(*emptypb.Empty)(nil),             // 23: google.protobuf.Empty
 }
 var file_proto_pbft_proto_depIdxs = []int32{
 	0,  // 0: Request.transaction:type_name -> Transaction
@@ -1443,49 +1548,52 @@ var file_proto_pbft_proto_depIdxs = []int32{
 	8,  // 6: ViewChangeRequest.prepared_proofs:type_name -> PreparedProof
 	9,  // 7: NewViewRequest.view_change_requests:type_name -> ViewChangeRequest
 	3,  // 8: NewViewRequest.reproposal_set:type_name -> PrePrepareRequest
-	2,  // 9: ClientListener.ClientReply:input_type -> Reply
-	1,  // 10: Pbft.ClientRequest:input_type -> Request
-	1,  // 11: Pbft.ReadClientRequest:input_type -> Request
-	3,  // 12: Pbft.PrePrepare:input_type -> PrePrepareRequest
-	4,  // 13: Pbft.Prepare:input_type -> PrepareRequest
-	6,  // 14: Pbft.Commit:input_type -> CommitRequest
-	5,  // 15: Pbft.BroadcastPrepareCert:input_type -> PrepareCertificate
-	7,  // 16: Pbft.BroadcastCommitCert:input_type -> CommitCertificate
-	5,  // 17: Pbft.BroadcastFastCommit:input_type -> PrepareCertificate
-	9,  // 18: Pbft.ViewChange:input_type -> ViewChangeRequest
-	10, // 19: Pbft.NewView:input_type -> NewViewRequest
-	11, // 20: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
-	12, // 21: Pbft.KillLeader:input_type -> KillLeaderRequest
-	14, // 22: Pbft.PrintLog:input_type -> PrintLogRequest
-	16, // 23: Pbft.PrintDB:input_type -> PrintDBRequest
-	18, // 24: Pbft.PrintStatus:input_type -> PrintStatusRequest
-	14, // 25: Pbft.PrintView:input_type -> PrintLogRequest
-	21, // 26: Pbft.ResetState:input_type -> google.protobuf.Empty
-	20, // 27: Pbft.ConfigureAttack:input_type -> ConfigureAttackRequest
-	21, // 28: ClientListener.ClientReply:output_type -> google.protobuf.Empty
-	21, // 29: Pbft.ClientRequest:output_type -> google.protobuf.Empty
-	21, // 30: Pbft.ReadClientRequest:output_type -> google.protobuf.Empty
-	21, // 31: Pbft.PrePrepare:output_type -> google.protobuf.Empty
-	21, // 32: Pbft.Prepare:output_type -> google.protobuf.Empty
-	21, // 33: Pbft.Commit:output_type -> google.protobuf.Empty
-	21, // 34: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
-	21, // 35: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
-	21, // 36: Pbft.BroadcastFastCommit:output_type -> google.protobuf.Empty
-	21, // 37: Pbft.ViewChange:output_type -> google.protobuf.Empty
-	21, // 38: Pbft.NewView:output_type -> google.protobuf.Empty
-	21, // 39: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
-	13, // 40: Pbft.KillLeader:output_type -> KillLeaderResponse
-	15, // 41: Pbft.PrintLog:output_type -> PrintLogResponse
-	17, // 42: Pbft.PrintDB:output_type -> PrintDBResponse
-	19, // 43: Pbft.PrintStatus:output_type -> PrintStatusResponse
-	15, // 44: Pbft.PrintView:output_type -> PrintLogResponse
-	21, // 45: Pbft.ResetState:output_type -> google.protobuf.Empty
-	21, // 46: Pbft.ConfigureAttack:output_type -> google.protobuf.Empty
-	28, // [28:47] is the sub-list for method output_type
-	9,  // [9:28] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	21, // 9: RegisterClientKeysRequest.client_keys:type_name -> ClientPublicKey
+	2,  // 10: ClientListener.ClientReply:input_type -> Reply
+	1,  // 11: Pbft.ClientRequest:input_type -> Request
+	1,  // 12: Pbft.ReadClientRequest:input_type -> Request
+	3,  // 13: Pbft.PrePrepare:input_type -> PrePrepareRequest
+	4,  // 14: Pbft.Prepare:input_type -> PrepareRequest
+	6,  // 15: Pbft.Commit:input_type -> CommitRequest
+	5,  // 16: Pbft.BroadcastPrepareCert:input_type -> PrepareCertificate
+	7,  // 17: Pbft.BroadcastCommitCert:input_type -> CommitCertificate
+	5,  // 18: Pbft.BroadcastFastCommit:input_type -> PrepareCertificate
+	9,  // 19: Pbft.ViewChange:input_type -> ViewChangeRequest
+	10, // 20: Pbft.NewView:input_type -> NewViewRequest
+	11, // 21: Pbft.KillRessurrect:input_type -> KillRessurrectRequest
+	12, // 22: Pbft.KillLeader:input_type -> KillLeaderRequest
+	14, // 23: Pbft.PrintLog:input_type -> PrintLogRequest
+	16, // 24: Pbft.PrintDB:input_type -> PrintDBRequest
+	18, // 25: Pbft.PrintStatus:input_type -> PrintStatusRequest
+	14, // 26: Pbft.PrintView:input_type -> PrintLogRequest
+	23, // 27: Pbft.ResetState:input_type -> google.protobuf.Empty
+	20, // 28: Pbft.ConfigureAttack:input_type -> ConfigureAttackRequest
+	22, // 29: Pbft.RegisterClientKeys:input_type -> RegisterClientKeysRequest
+	23, // 30: ClientListener.ClientReply:output_type -> google.protobuf.Empty
+	23, // 31: Pbft.ClientRequest:output_type -> google.protobuf.Empty
+	23, // 32: Pbft.ReadClientRequest:output_type -> google.protobuf.Empty
+	23, // 33: Pbft.PrePrepare:output_type -> google.protobuf.Empty
+	23, // 34: Pbft.Prepare:output_type -> google.protobuf.Empty
+	23, // 35: Pbft.Commit:output_type -> google.protobuf.Empty
+	23, // 36: Pbft.BroadcastPrepareCert:output_type -> google.protobuf.Empty
+	23, // 37: Pbft.BroadcastCommitCert:output_type -> google.protobuf.Empty
+	23, // 38: Pbft.BroadcastFastCommit:output_type -> google.protobuf.Empty
+	23, // 39: Pbft.ViewChange:output_type -> google.protobuf.Empty
+	23, // 40: Pbft.NewView:output_type -> google.protobuf.Empty
+	23, // 41: Pbft.KillRessurrect:output_type -> google.protobuf.Empty
+	13, // 42: Pbft.KillLeader:output_type -> KillLeaderResponse
+	15, // 43: Pbft.PrintLog:output_type -> PrintLogResponse
+	17, // 44: Pbft.PrintDB:output_type -> PrintDBResponse
+	19, // 45: Pbft.PrintStatus:output_type -> PrintStatusResponse
+	15, // 46: Pbft.PrintView:output_type -> PrintLogResponse
+	23, // 47: Pbft.ResetState:output_type -> google.protobuf.Empty
+	23, // 48: Pbft.ConfigureAttack:output_type -> google.protobuf.Empty
+	23, // 49: Pbft.RegisterClientKeys:output_type -> google.protobuf.Empty
+	30, // [30:50] is the sub-list for method output_type
+	10, // [10:30] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_proto_pbft_proto_init() }
@@ -1499,7 +1607,7 @@ func file_proto_pbft_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_pbft_proto_rawDesc), len(file_proto_pbft_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

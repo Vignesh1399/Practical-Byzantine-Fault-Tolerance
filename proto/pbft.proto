@@ -118,6 +118,14 @@ message ConfigureAttackRequest {
   repeated string equivocation_nodes = 7;
 }
 
+message ClientPublicKey {
+  string client_id = 1;
+  bytes public_key_pem = 2;  // PEM-encoded public key
+}
+
+message RegisterClientKeysRequest {
+  repeated ClientPublicKey client_keys = 1;
+}
 
 service Pbft {
   rpc ClientRequest(Request) returns (google.protobuf.Empty) {}
@@ -141,4 +149,6 @@ service Pbft {
   rpc PrintView(PrintLogRequest) returns (PrintLogResponse);
   rpc ResetState(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc ConfigureAttack(ConfigureAttackRequest) returns (google.protobuf.Empty);
+  
+  rpc RegisterClientKeys(RegisterClientKeysRequest) returns (google.protobuf.Empty);
 }
