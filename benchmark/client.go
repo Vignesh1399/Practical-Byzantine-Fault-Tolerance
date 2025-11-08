@@ -530,6 +530,14 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 	replyMessages := make(map[int64]map[string]map[string]int)
 	var replyMu sync.RWMutex
 
+	// Metrics tracking
+	var metricsMu sync.Mutex
+	var latencies []time.Duration
+	var totalTransactions int64
+	var successfulTransactions int64
+	var failedTransactions int64
+	startTime := time.Now()
+
 	var wg sync.WaitGroup
 
 	// Group transactions by client (account name)
@@ -560,6 +568,7 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 
 		wg.Go(func() {
 			for _, tx := range txs {
+				txStartTime := time.Now()
 				timestamp := getUniqueTimestamp()
 				protoTx, isRead := convertToProtoTransaction(tx, clientId)
 
@@ -579,8 +588,25 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 				client.PendingRequests[timestamp] = replyChan
 				client.Mu.Unlock()
 
+				var txErr error
+				var txSuccess bool
+
 				// Clean up after transaction completes
 				defer func() {
+					txEndTime := time.Now()
+					latency := txEndTime.Sub(txStartTime)
+
+					// Update metrics
+					metricsMu.Lock()
+					totalTransactions++
+					if txErr == nil && txSuccess {
+						successfulTransactions++
+						latencies = append(latencies, latency)
+					} else {
+						failedTransactions++
+					}
+					metricsMu.Unlock()
+
 					replyMu.Lock()
 					delete(replyChannels, timestamp)
 					delete(replies, timestamp)
@@ -595,9 +621,11 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 
 				if isRead {
 					// Read-only request
-					err := SubmitReadOnlyToAllReplicas(clientServer, client, nodes, tx.name1, timestamp, f)
-					if err != nil {
-						log.Printf("Read-only request failed for client %s: %v", clientId, err)
+					txErr = SubmitReadOnlyToAllReplicas(clientServer, client, nodes, tx.name1, timestamp, f)
+					if txErr == nil {
+						txSuccess = true
+					} else {
+						log.Printf("Read-only request failed for client %s: %v", clientId, txErr)
 					}
 				} else {
 					// Write request: try primary first, then broadcast
@@ -619,6 +647,7 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 							cancel()
 							if err == nil {
 								success = true
+								txSuccess = true
 							} else {
 								// Primary failed, broadcast to all
 								for _, nodeAddr := range nodes {
@@ -633,8 +662,12 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 									cancel()
 									if err == nil {
 										success = true
+										txSuccess = true
 										break
 									}
+								}
+								if !success {
+									txErr = fmt.Errorf("failed to submit transaction to any node")
 								}
 							}
 						} else {
@@ -651,8 +684,12 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 								cancel()
 								if err == nil {
 									success = true
+									txSuccess = true
 									break
 								}
+							}
+							if !success {
+								txErr = fmt.Errorf("failed to connect to any node")
 							}
 						}
 					}
@@ -661,6 +698,41 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 		})
 	}
 	wg.Wait()
+
+	// Calculate and display metrics
+	endTime := time.Now()
+	totalDuration := endTime.Sub(startTime)
+
+	metricsMu.Lock()
+	defer metricsMu.Unlock()
+
+	// Calculate average latency
+	var avgLatency time.Duration
+	if len(latencies) > 0 {
+		var totalLatency time.Duration
+		for _, lat := range latencies {
+			totalLatency += lat
+		}
+		avgLatency = totalLatency / time.Duration(len(latencies))
+	}
+
+	// Calculate throughput (transactions per second)
+	var throughput float64
+	if totalDuration.Seconds() > 0 {
+		throughput = float64(successfulTransactions) / totalDuration.Seconds()
+	}
+
+	// Display metrics
+	fmt.Println("\n" + strings.Repeat("=", 80))
+	fmt.Println("BENCHMARK RESULTS")
+	fmt.Println(strings.Repeat("=", 80))
+	if len(latencies) > 0 {
+		fmt.Printf("Average Latency:        %v\n", avgLatency)
+	} else {
+		fmt.Printf("Average Latency:        N/A (no successful transactions)\n")
+	}
+	fmt.Printf("Average Throughput:     %.2f transactions/second\n", throughput)
+	fmt.Println(strings.Repeat("=", 80))
 }
 
 func main() {
