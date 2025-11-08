@@ -30,7 +30,7 @@ func (s *PbftServer) sendPrePrepare(peer string, request *proto.PrePrepareReques
 func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("PrePrepare: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("PrePrepare for (v=%d, n=%d)", request.View, request.SequenceNumber))
 	s.Mu.Unlock()
 
 	s.Mu.RLock()

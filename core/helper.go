@@ -91,12 +91,6 @@ func (s *PbftServer) getLogEntry(n int64) (*PbftLogEntry, bool) {
 	return entry, ok
 }
 
-func (s *PbftServer) setLogEntry(n int64, entry *PbftLogEntry) {
-	s.LogMu.Lock()
-	defer s.LogMu.Unlock()
-	s.Log[n] = entry
-}
-
 // Helper functions for attack checks
 func (s *PbftServer) shouldCrash() bool {
 	s.AttackMu.RLock()

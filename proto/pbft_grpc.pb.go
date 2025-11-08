@@ -140,6 +140,7 @@ const (
 	Pbft_PrintView_FullMethodName            = "/Pbft/PrintView"
 	Pbft_ResetState_FullMethodName           = "/Pbft/ResetState"
 	Pbft_ConfigureAttack_FullMethodName      = "/Pbft/ConfigureAttack"
+	Pbft_RegisterClientKeys_FullMethodName   = "/Pbft/RegisterClientKeys"
 )
 
 // PbftClient is the client API for Pbft service.
@@ -164,6 +165,7 @@ type PbftClient interface {
 	PrintView(ctx context.Context, in *PrintLogRequest, opts ...grpc.CallOption) (*PrintLogResponse, error)
 	ResetState(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	ConfigureAttack(ctx context.Context, in *ConfigureAttackRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	RegisterClientKeys(ctx context.Context, in *RegisterClientKeysRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type pbftClient struct {
@@ -354,6 +356,16 @@ func (c *pbftClient) ConfigureAttack(ctx context.Context, in *ConfigureAttackReq
 	return out, nil
 }
 
+func (c *pbftClient) RegisterClientKeys(ctx context.Context, in *RegisterClientKeysRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Pbft_RegisterClientKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PbftServer is the server API for Pbft service.
 // All implementations must embed UnimplementedPbftServer
 // for forward compatibility.
@@ -376,6 +388,7 @@ type PbftServer interface {
 	PrintView(context.Context, *PrintLogRequest) (*PrintLogResponse, error)
 	ResetState(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	ConfigureAttack(context.Context, *ConfigureAttackRequest) (*emptypb.Empty, error)
+	RegisterClientKeys(context.Context, *RegisterClientKeysRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPbftServer()
 }
 
@@ -439,6 +452,9 @@ func (UnimplementedPbftServer) ResetState(context.Context, *emptypb.Empty) (*emp
 }
 func (UnimplementedPbftServer) ConfigureAttack(context.Context, *ConfigureAttackRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ConfigureAttack not implemented")
+}
+func (UnimplementedPbftServer) RegisterClientKeys(context.Context, *RegisterClientKeysRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RegisterClientKeys not implemented")
 }
 func (UnimplementedPbftServer) mustEmbedUnimplementedPbftServer() {}
 func (UnimplementedPbftServer) testEmbeddedByValue()              {}
@@ -785,6 +801,24 @@ func _Pbft_ConfigureAttack_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Pbft_RegisterClientKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterClientKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PbftServer).RegisterClientKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Pbft_RegisterClientKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PbftServer).RegisterClientKeys(ctx, req.(*RegisterClientKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Pbft_ServiceDesc is the grpc.ServiceDesc for Pbft service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -863,6 +897,10 @@ var Pbft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfigureAttack",
 			Handler:    _Pbft_ConfigureAttack_Handler,
+		},
+		{
+			MethodName: "RegisterClientKeys",
+			Handler:    _Pbft_RegisterClientKeys_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

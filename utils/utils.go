@@ -69,6 +69,41 @@ func LoadPublicKey(path string) (*rsa.PublicKey, error) {
 	return publicKey, nil
 }
 
+// MarshalPublicKey serializes an RSA public key to PEM format
+func MarshalPublicKey(publicKey *rsa.PublicKey) ([]byte, error) {
+	pubKeyBytes, err := x509.MarshalPKIXPublicKey(publicKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal public key: %w", err)
+	}
+
+	pubKeyPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PUBLIC KEY",
+		Bytes: pubKeyBytes,
+	})
+
+	return pubKeyPEM, nil
+}
+
+// ParsePublicKeyFromPEM parses a PEM-encoded RSA public key
+func ParsePublicKeyFromPEM(pemData []byte) (*rsa.PublicKey, error) {
+	block, _ := pem.Decode(pemData)
+	if block == nil {
+		return nil, fmt.Errorf("failed to decode PEM block")
+	}
+
+	pubKey, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse public key: %w", err)
+	}
+
+	publicKey, ok := pubKey.(*rsa.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("key is not RSA public key")
+	}
+
+	return publicKey, nil
+}
+
 func Digest(req *proto.Request) []byte {
 	if req == nil {
 		return nil

@@ -86,7 +86,7 @@ func (s *PbftServer) broadcastViewChange(peer string, msg *proto.ViewChangeReque
 func (s *PbftServer) ViewChange(ctx context.Context, request *proto.ViewChangeRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ViewChange: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ViewChange from %s for (v=%d)", request.ReplicaId, request.View))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
@@ -228,7 +228,6 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 
 	var reproposalSet []*proto.PrePrepareRequest
 
-	s.LogMu.Lock()
 	for n := 1; n <= int(maxS); n++ {
 		var newPrePrepare *proto.PrePrepareRequest
 
@@ -262,7 +261,6 @@ func (s *PbftServer) sendNewView(v int64, votes map[string]*proto.ViewChangeRequ
 		newPrePrepare.Signature = sig
 		reproposalSet = append(reproposalSet, newPrePrepare)
 	}
-	s.LogMu.Unlock()
 
 	nullCount := 0
 	for _, pp := range reproposalSet {
@@ -319,8 +317,24 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugNewView = append(s.DebugNewView, fmt.Sprintf("NewView: %+v", request))
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("NewView: %+v", request))
+	new_view_string := fmt.Sprintf("NewView from %s for (v=%d), view change requests: %d", request.ReplicaId, request.View, len(request.ViewChangeRequests))
+	for _, viewChangeRequest := range request.ViewChangeRequests {
+		new_view_string += fmt.Sprintf("ViewChangeRequest from %s for (v=%d)\n", viewChangeRequest.ReplicaId, viewChangeRequest.View)
+		for _, proof := range viewChangeRequest.PreparedProofs {
+			new_view_string += fmt.Sprintf("PrePrepare for client %s for view %d and sequence number %d\n", proof.PrePrepare.Request.ClientId, proof.PrePrepare.View, proof.PrePrepare.SequenceNumber)
+			prepare_requests := proof.PrepareCert.PrepareRequests
+			for _, prepare_request := range prepare_requests {
+				new_view_string += fmt.Sprintf("Prepare for view %d and sequence number %d from replica %s\n", prepare_request.View, prepare_request.SequenceNumber, prepare_request.ReplicaId)
+			}
+		}
+	}
+	s.DebugNewView = append(s.DebugNewView, new_view_string)
+
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("NewView from %s for (v=%d)", request.ReplicaId, request.View))
+	log.Printf("[Node %s] NEW-VIEW Stopping new view timer", s.NodeId)
+	s.stopNewViewTimer()
+	log.Printf("[Node %s] NEW-VIEW Stopping request timer", s.NodeId)
+	s.stopRequestTimer()
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	v := request.View
@@ -368,10 +382,10 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	log.Printf("[Node %s] NewView O-set OK. Processing %d re-proposals.", myNodeId, len(request.ReproposalSet))
 
 	// Erase log of all nodes - clear the entire log before processing reproposals
-	s.LogMu.Lock()
-	log.Printf("[Node %s] Erasing log before processing NewView reproposals (clearing %d entries)", myNodeId, len(s.Log))
-	s.Log = make(map[int64]*PbftLogEntry)
-	s.LogMu.Unlock()
+	// s.LogMu.Lock()
+	// log.Printf("[Node %s] Erasing log before processing NewView reproposals (clearing %d entries)", myNodeId, len(s.Log))
+	// s.Log = make(map[int64]*PbftLogEntry)
+	// s.LogMu.Unlock()
 
 	// Also clear vote collectors since we're starting fresh
 	s.PrepareCollectorsMu.Lock()
@@ -392,12 +406,6 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		}
 	}
 
-	s.Mu.Lock()
-	log.Printf("[Node %s] NEW-VIEW Stopping new view timer", s.NodeId)
-	s.stopNewViewTimer()
-	log.Printf("[Node %s] NEW-VIEW Stopping request timer", s.NodeId)
-	s.stopRequestTimer()
-
 	// Update SequenceNumber Before changing state to Primary
 	// This ensures any new ClientRequest will get a sequence number higher than reproposals
 	// Also ensure SequenceNumber is at least LastExecSeq, already executed don't need reproposal
@@ -408,6 +416,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 		minSeqNumber = maxReproposalSeq
 	}
 
+	s.Mu.Lock()
 	log.Printf("[Node %s] NEW-VIEW Updating SequenceNumber from %d to %d (LastExecSeq=%d, max reproposal=%d)", s.NodeId, s.SequenceNumber, minSeqNumber, s.LastExecSeq, maxReproposalSeq)
 	s.SequenceNumber = minSeqNumber
 

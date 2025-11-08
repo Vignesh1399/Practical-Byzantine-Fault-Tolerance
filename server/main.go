@@ -81,8 +81,8 @@ func main() {
 		CurrentView:          0,
 		Log:                  make(map[int64]*core.PbftLogEntry),
 		ViewChangeCollectors: make(map[int64]*core.ViewChangeCollector),
-		RequestTimeout:       2 * time.Second,
-		NewViewTimeout:       2 * time.Second,
+		RequestTimeout:       1 * time.Second,
+		NewViewTimeout:       1 * time.Second,
 		OptimisticTimeout:    10 * time.Millisecond, // Timeout for waiting for 3f+1 votes in optimistic phase
 		InDark:               make(map[string]bool),
 		EquivocationNodes:    make([]string, 0),
