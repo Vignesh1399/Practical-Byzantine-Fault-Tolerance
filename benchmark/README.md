@@ -17,9 +17,9 @@ Throughput:             22.18 requests/second
 BENCHMARK RESULTS
 ============================================================
 Test Duration:          10s
-Completed Requests:     292
-Total Submitted:        437
-Average Latency:        5.213157847s
-Throughput:             29.20 requests/second
+Completed Requests:     240
+Total Submitted:        246
+Average Latency:        4.486804987s
+Throughput:             23.99 requests/second
 ============================================================
 ```
