@@ -1,0 +1,6 @@
+# Ignore all files under benchmark/keys directory
+benchmark/keys/
+
+# Ignore logs directory
+logs/
+
