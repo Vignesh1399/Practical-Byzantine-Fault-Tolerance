@@ -15,7 +15,7 @@ import (
 func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ClientRequest: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ClientRequest from %s for (ts=%d)", request.ClientId, request.Timestamp))
 	s.Mu.Unlock()
 
 	s.Mu.RLock()
@@ -202,7 +202,7 @@ func (s *PbftServer) ClientRequest(ctx context.Context, request *proto.Request) 
 func (s *PbftServer) ReadClientRequest(ctx context.Context, request *proto.Request) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ReadClientRequest: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("ReadClientRequest from %s for (ts=%d)", request.ClientId, request.Timestamp))
 	s.Mu.Unlock()
 	var message string
 	var result bool = false

@@ -47,8 +47,8 @@ func main() {
 	outputFile := flag.String("o", "data/load.csv", "Output CSV file name.")
 	hotPercent := flag.Int("hotPercent", 90, "Percentage (0-100) of transactions to target the 'hot' set.")
 
-	totalNames := flag.Int("totalNames", 20000, "Total number of unique customer names (accounts) to use.")
-	hotspotSize := flag.Int("hotspotSize", 100, "Number of names to be considered 'hot' (e.g., 100 for low, 10 for high).")
+	totalNames := flag.Int("totalNames", 10, "Total number of unique customer names (accounts) to use.")
+	hotspotSize := flag.Int("hotspotSize", 4, "Number of names to be considered 'hot' (e.g., 100 for low, 10 for high).")
 
 	flag.Parse()
 
@@ -89,6 +89,11 @@ func main() {
 	defer writer.Flush()
 
 	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	headerRow := []string{"type", "name", "value", "timestamp"}
+	if err := writer.Write(headerRow); err != nil {
+		log.Printf("Warning: failed to write header row: %v", err)
+	}
 
 	for i := 0; i < *totalTx; i++ {
 		txType := selectRandomTx(selectedMix)
@@ -136,20 +141,20 @@ func generateRecord(txType string, hotPercent int) []string {
 	getTxValue := func() string {
 		return strconv.Itoa(r.Intn(501) - 250)
 	}
-
+	// return a slice of strings with the transaction type, name, value, and timestamp
 	switch txType {
-	case "bal": // bal,name
-		return []string{"bal", getName(hotPercent)}
-	case "dc": // dc,name,value
-		return []string{"dc", getName(hotPercent), getValue()}
-	case "ts": // ts,name,value
-		return []string{"ts", getName(hotPercent), getTxValue()}
-	case "amg": // amg,name1,name2
+	case "bal": // type,name,value,timestamp
+		return []string{"bal", getName(hotPercent), "0", "0"}
+	case "dc": // type,name,value,timestamp
+		return []string{"dc", getName(hotPercent), getValue(), "0"}
+	case "ts": // type,name,value,timestamp
+		return []string{"ts", getName(hotPercent), getTxValue(), "0"}
+	case "amg": // type,name1,name2,timestamp
 		// Amg moves funds from N1 (hot) to N2 (hot/cold)
-		return []string{"amg", getName(hotPercent), getName(50)}
-	case "wc": // wc,name,value
-		return []string{"wc", getName(hotPercent), getValue()}
+		return []string{"amg", getName(hotPercent), getName(50), "0"}
+	case "wc": // type,name,value,timestamp
+		return []string{"wc", getName(hotPercent), getValue(), "0"}
 	default:
-		return []string{"bal", hotNames[0]}
+		return []string{"bal", hotNames[0], "0", "0"}
 	}
 }

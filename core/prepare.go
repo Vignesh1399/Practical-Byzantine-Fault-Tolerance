@@ -30,7 +30,7 @@ func (s *PbftServer) sendPrepareToCollector(collectorAddr string, request *proto
 func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Prepare: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Prepare from %s for (v=%d, n=%d)", request.ReplicaId, request.View, request.SequenceNumber))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	log.Printf("[Node: %s] Received Prepare from %s for (v=%d, n=%d)", s.NodeId, request.ReplicaId, request.View, request.SequenceNumber)
@@ -142,6 +142,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 					currentEntry.State = Prepared
 				}
 			}
+			s.Log[n] = currentEntry
 			s.LogMu.Unlock()
 
 			// Broadcast PrepareCertificate
@@ -175,7 +176,7 @@ func (s *PbftServer) broadcastPrepareCert(peer string, cert *proto.PrepareCertif
 func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.PrepareCertificate) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastPrepareCert: %+v", cert))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastPrepareCert for (v=%d, n=%d)", cert.View, cert.SequenceNumber))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	log.Printf("[Node: %s] Received PrepareCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)

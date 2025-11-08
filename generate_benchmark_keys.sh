@@ -16,7 +16,7 @@ SERVERS=(
   "localhost:50057"
 )
 
-NUM_CLIENTS=10000
+NUM_CLIENTS=100
 
 echo "Generating server keys..."
 for s in "${SERVERS[@]}"; do

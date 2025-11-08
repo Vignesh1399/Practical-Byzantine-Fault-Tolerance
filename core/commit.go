@@ -58,7 +58,7 @@ func (s *PbftServer) sendCommitToCollector(collectorAddr string, request *proto.
 func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit: %+v", request))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("Commit request from %s for (v=%d, n=%d)", request.ReplicaId, request.View, request.SequenceNumber))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	// log received with node seq, view, state replica id
@@ -145,6 +145,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		} else if currentEntry.State > Committed {
 			log.Printf("[Primary %s] Commit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
 		}
+		s.Log[n] = currentEntry
 		s.LogMu.Unlock()
 
 		log.Printf("[Primary %s] Commit Quorum (v=%d, n=%d). Broadcasting CommitCertificate", myNodeId, v, n)
@@ -165,7 +166,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.CommitCertificate) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert: %+v", cert))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastCommitCert for (v=%d, n=%d)", cert.View, cert.SequenceNumber))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	log.Printf("[Node: %s] Received CommitCertificate for (v=%d, n=%d)", s.NodeId, cert.View, cert.SequenceNumber)
@@ -251,7 +252,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto.PrepareCertificate) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastFastCommit: %+v", prepareCert))
+	s.DebugLog = append(s.DebugLog, fmt.Sprintf("BroadcastFastCommit for (v=%d, n=%d)", prepareCert.View, prepareCert.SequenceNumber))
 	s.Mu.Unlock()
 	s.Mu.RLock()
 	log.Printf("[Node: %s] Received FastCommit for (v=%d, n=%d)", s.NodeId, prepareCert.View, prepareCert.SequenceNumber)
@@ -345,6 +346,7 @@ func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto
 	} else if currentEntry.State > Committed {
 		log.Printf("[Node %s] BroadcastFastCommit: Entry n=%d already has state %s, not downgrading to Committed", myNodeId, n, currentEntry.State)
 	}
+	s.Log[n] = currentEntry
 	s.LogMu.Unlock()
 
 	log.Printf("[Node %s] Fast Commit OK (v=%d, n=%d) - using PrepareCertificate with %d votes", myNodeId, v, n, len(prepareCert.PrepareRequests))
@@ -370,6 +372,7 @@ func (s *PbftServer) tryExecutePending() {
 			previousEntry, ok := s.Log[i]
 			if ok {
 				previousEntry.State = Executed
+				s.Log[i] = previousEntry
 			}
 		}
 		s.LogMu.Unlock()
@@ -406,6 +409,7 @@ func (s *PbftServer) tryExecutePending() {
 		currentEntry, ok := s.Log[nextSeq]
 		if ok {
 			currentEntry.State = Executed
+			s.Log[nextSeq] = currentEntry
 		}
 		s.LogMu.Unlock()
 
@@ -417,7 +421,7 @@ func (s *PbftServer) tryExecutePending() {
 			s.stopRequestTimer()
 		}
 		// if pending requests are not executed, start request timer
-		if s.LastExecSeq < s.SequenceNumber {
+		if s.LastExecSeq < s.SequenceNumber && s.State == Backup {
 			s.startRequestTimer()
 		}
 		s.Mu.Unlock()

@@ -41,8 +41,80 @@ type ClientInstance struct {
 
 var timestampCounter int64
 
+// Global server connections
+var (
+	globalConnections map[string]*grpc.ClientConn
+	globalClients     map[string]proto.PbftClient
+	connectionsMu     sync.RWMutex
+)
+
 func getUniqueTimestamp() int64 {
 	return atomic.AddInt64(&timestampCounter, 1)
+}
+
+// InitializeGlobalConnections creates and stores connections to all nodes
+func InitializeGlobalConnections(nodes []string) error {
+	connectionsMu.Lock()
+	defer connectionsMu.Unlock()
+
+	globalConnections = make(map[string]*grpc.ClientConn)
+	globalClients = make(map[string]proto.PbftClient)
+
+	log.Printf("Initializing %d global server connections...", len(nodes))
+	for _, nodeAddr := range nodes {
+		conn, err := utils.Connect(nodeAddr)
+		if err != nil {
+			log.Printf("Failed to connect to %s: %v", nodeAddr, err)
+			// Continue with other nodes, but log the error
+			continue
+		}
+		globalConnections[nodeAddr] = conn
+		globalClients[nodeAddr] = proto.NewPbftClient(conn)
+		log.Printf("Connected to %s", nodeAddr)
+	}
+
+	if len(globalConnections) == 0 {
+		return fmt.Errorf("failed to establish any connections")
+	}
+
+	log.Printf("Successfully initialized %d/%d connections", len(globalConnections), len(nodes))
+	return nil
+}
+
+// GetGlobalClient returns the global client for a node address
+func GetGlobalClient(nodeAddr string) (proto.PbftClient, error) {
+	connectionsMu.RLock()
+	defer connectionsMu.RUnlock()
+
+	if globalClients == nil {
+		return nil, fmt.Errorf("global connections not initialized")
+	}
+
+	client, ok := globalClients[nodeAddr]
+	if !ok {
+		return nil, fmt.Errorf("no connection found for %s", nodeAddr)
+	}
+	return client, nil
+}
+
+// CloseGlobalConnections closes all global connections
+func CloseGlobalConnections() {
+	connectionsMu.Lock()
+	defer connectionsMu.Unlock()
+
+	if globalConnections == nil {
+		return
+	}
+
+	log.Printf("Closing %d global connections...", len(globalConnections))
+	for nodeAddr, conn := range globalConnections {
+		if conn != nil {
+			conn.Close()
+			log.Printf("Closed connection to %s", nodeAddr)
+		}
+	}
+	globalConnections = nil
+	globalClients = nil
 }
 
 // BenchmarkTransaction represents a parsed transaction from the benchmark CSV
@@ -53,28 +125,39 @@ type BenchmarkTransaction struct {
 	value  int64
 }
 
-// Parse benchmark transaction from CSV format: bal,name or dc,name,value etc.
+// Parse benchmark transaction from CSV format: type,name,value,timestamp
 func parseBenchmarkTransaction(record []string) (BenchmarkTransaction, error) {
 	if len(record) == 0 || record[0] == "" {
 		return BenchmarkTransaction{}, fmt.Errorf("empty transaction record")
 	}
 
+	// Skip header row
+	if strings.ToLower(record[0]) == "type" {
+		return BenchmarkTransaction{}, fmt.Errorf("header row, skip")
+	}
+
 	txType := strings.TrimSpace(record[0])
+
+	// CSV format: type,name,value,timestamp
+	// We need at least type and name
+	if len(record) < 2 {
+		return BenchmarkTransaction{}, fmt.Errorf("transaction record requires at least type and name")
+	}
+
+	name := strings.TrimSpace(record[1])
 
 	switch txType {
 	case "bal":
-		// bal,name
-		if len(record) < 2 {
-			return BenchmarkTransaction{}, fmt.Errorf("bal transaction requires name")
-		}
+		// bal: type,name,value,timestamp (value is 0, can be ignored)
 		return BenchmarkTransaction{
 			txType: "bal",
-			name1:  strings.TrimSpace(record[1]),
+			name1:  name,
+			value:  0,
 		}, nil
 	case "dc":
-		// dc,name,value
+		// dc: type,name,value,timestamp
 		if len(record) < 3 {
-			return BenchmarkTransaction{}, fmt.Errorf("dc transaction requires name and value")
+			return BenchmarkTransaction{}, fmt.Errorf("dc transaction requires value")
 		}
 		value, err := strconv.ParseInt(strings.TrimSpace(record[2]), 10, 64)
 		if err != nil {
@@ -82,13 +165,13 @@ func parseBenchmarkTransaction(record []string) (BenchmarkTransaction, error) {
 		}
 		return BenchmarkTransaction{
 			txType: "dc",
-			name1:  strings.TrimSpace(record[1]),
+			name1:  name,
 			value:  value,
 		}, nil
 	case "ts":
-		// ts,name,value
+		// ts: type,name,value,timestamp
 		if len(record) < 3 {
-			return BenchmarkTransaction{}, fmt.Errorf("ts transaction requires name and value")
+			return BenchmarkTransaction{}, fmt.Errorf("ts transaction requires value")
 		}
 		value, err := strconv.ParseInt(strings.TrimSpace(record[2]), 10, 64)
 		if err != nil {
@@ -96,23 +179,32 @@ func parseBenchmarkTransaction(record []string) (BenchmarkTransaction, error) {
 		}
 		return BenchmarkTransaction{
 			txType: "ts",
-			name1:  strings.TrimSpace(record[1]),
+			name1:  name,
 			value:  value,
 		}, nil
 	case "amg":
-		// amg,name1,name2
+		// amg: type,name1,name2,timestamp
+		// In CSV format: amg,C4,C72,0
+		// record[1] = name1 (C4), record[2] = name2 (C72)
 		if len(record) < 3 {
 			return BenchmarkTransaction{}, fmt.Errorf("amg transaction requires two names")
 		}
+		name2 := strings.TrimSpace(record[2])
+		// Check if name2 is actually a number (should be a client ID like C72)
+		// If it's a number, it's an error - amg should have two client IDs
+		if _, err := strconv.ParseInt(name2, 10, 64); err == nil {
+			return BenchmarkTransaction{}, fmt.Errorf("amg transaction second field should be a client ID, not a number: %s", name2)
+		}
 		return BenchmarkTransaction{
 			txType: "amg",
-			name1:  strings.TrimSpace(record[1]),
-			name2:  strings.TrimSpace(record[2]),
+			name1:  name,
+			name2:  name2,
+			value:  0,
 		}, nil
 	case "wc":
-		// wc,name,value
+		// wc: type,name,value,timestamp
 		if len(record) < 3 {
-			return BenchmarkTransaction{}, fmt.Errorf("wc transaction requires name and value")
+			return BenchmarkTransaction{}, fmt.Errorf("wc transaction requires value")
 		}
 		value, err := strconv.ParseInt(strings.TrimSpace(record[2]), 10, 64)
 		if err != nil {
@@ -120,7 +212,7 @@ func parseBenchmarkTransaction(record []string) (BenchmarkTransaction, error) {
 		}
 		return BenchmarkTransaction{
 			txType: "wc",
-			name1:  strings.TrimSpace(record[1]),
+			name1:  name,
 			value:  value,
 		}, nil
 	default:
@@ -316,21 +408,20 @@ func SubmitReadOnlyToAllReplicas(
 		client.Mu.Unlock()
 	}()
 
-	// Send ReadClientRequest to ALL replicas in parallel
+	// Send ReadClientRequest to ALL replicas in parallel using global connections
 	var sendWg sync.WaitGroup
 	for _, nodeAddr := range nodes {
-		sendWg.Go(func() {
-			conn, err := utils.Connect(nodeAddr)
+		sendWg.Add(1)
+		go func(addr string) {
+			defer sendWg.Done()
+			pbftClient, err := GetGlobalClient(addr)
 			if err != nil {
 				return
 			}
-			defer conn.Close()
-
-			pbftClient := proto.NewPbftClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 			defer cancel()
 			_, _ = pbftClient.ReadClientRequest(ctx, request)
-		})
+		}(nodeAddr)
 	}
 	sendWg.Wait()
 
@@ -471,14 +562,12 @@ func RegisterClientKeysWithServers(clientServer *ClientServer, nodes []string, a
 		go func(nodeAddr string) {
 			defer wg.Done()
 
-			conn, err := utils.Connect(nodeAddr)
+			pbftClient, err := GetGlobalClient(nodeAddr)
 			if err != nil {
-				log.Printf("Failed to connect to %s for key registration: %v", nodeAddr, err)
+				log.Printf("Failed to get global client for %s: %v", nodeAddr, err)
 				return
 			}
-			defer conn.Close()
 
-			pbftClient := proto.NewPbftClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second) // Longer timeout for bulk registration
 			defer cancel()
 
@@ -508,7 +597,7 @@ func RegisterClientKeysWithServers(clientServer *ClientServer, nodes []string, a
 }
 
 // Process transactions from CSV file
-func processTransactions(csvPath string, clientServer *ClientServer, nodes []string) {
+func processTransactions(csvPath string, clientServer *ClientServer, nodes []string, testDuration time.Duration) {
 	file, err := os.Open(csvPath)
 	if err != nil {
 		log.Fatalf("Failed to open CSV file: %v", err)
@@ -536,41 +625,90 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 	var totalTransactions int64
 	var successfulTransactions int64
 	var failedTransactions int64
+	var completedRequests int64 // Requests that completed within the test duration
 	startTime := time.Now()
+
+	// Create context with timeout for test duration
+	testCtx, testCancel := context.WithTimeout(context.Background(), testDuration)
+	defer testCancel()
 
 	var wg sync.WaitGroup
 
-	// Group transactions by client (account name)
-	clientTxs := make(map[string][]BenchmarkTransaction)
-	for _, record := range records {
+	// Parse all transactions from CSV
+	allTxs := make([]BenchmarkTransaction, 0)
+	for i, record := range records {
+		// Skip header row (first row)
+		if i == 0 {
+			continue
+		}
 		if len(record) == 0 || record[0] == "" {
 			continue
 		}
 		tx, err := parseBenchmarkTransaction(record)
 		if err != nil {
+			// Skip header row errors silently
+			if strings.Contains(err.Error(), "header row") {
+				continue
+			}
 			log.Printf("Failed to parse transaction: %v, error: %v", record, err)
 			continue
 		}
-		// Use the account name as the client ID
-		clientId := tx.name1
-		clientTxs[clientId] = append(clientTxs[clientId], tx)
+		allTxs = append(allTxs, tx)
 	}
 
-	for clientId, txs := range clientTxs {
+	if len(allTxs) == 0 {
+		log.Fatalf("No valid transactions found in CSV file")
+	}
+
+	log.Printf("Starting benchmark test for %v...", testDuration)
+	log.Printf("Loaded %d transaction templates from CSV", len(allTxs))
+
+	// Start a goroutine for each client to continuously submit transactions
+	for _, clientId := range []string{"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"} {
 		clientServer.Mu.RLock()
 		client, ok := clientServer.Clients[clientId]
 		clientServer.Mu.RUnlock()
 
 		if !ok {
-			log.Printf("Warning: No client instance found for ID %s. Skipping.", clientId)
 			continue
 		}
 
-		wg.Go(func() {
-			for _, tx := range txs {
+		wg.Add(1)
+		go func(cid string, cl *ClientInstance) {
+			defer wg.Done()
+			txIndex := 0
+			for {
+				// Check if test duration has expired
+				select {
+				case <-testCtx.Done():
+					return
+				default:
+				}
+
+				// Cycle through transactions
+				tx := allTxs[txIndex%len(allTxs)]
+				txIndex++
+
+				// Use the client ID from the transaction or fallback to current client
+				txClientId := tx.name1
+				if txClientId == "" || txClientId == "SYSTEM" {
+					txClientId = cid
+				}
+
+				// Check if we have a client instance for this transaction's client ID
+				clientServer.Mu.RLock()
+				txClient, hasClient := clientServer.Clients[txClientId]
+				clientServer.Mu.RUnlock()
+
+				if !hasClient {
+					// Use the current client if transaction's client doesn't exist
+					txClient = cl
+					txClientId = cl.Id
+				}
+
 				txStartTime := time.Now()
 				timestamp := getUniqueTimestamp()
-				protoTx, isRead := convertToProtoTransaction(tx, clientId)
+				protoTx, isRead := convertToProtoTransaction(tx, txClientId)
 
 				// Create global reply channel and maps for this timestamp
 				replyMu.Lock()
@@ -584,24 +722,122 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 				replyMu.Unlock()
 
 				// Store channel in client's PendingRequests
-				client.Mu.Lock()
-				client.PendingRequests[timestamp] = replyChan
-				client.Mu.Unlock()
+				txClient.Mu.Lock()
+				txClient.PendingRequests[timestamp] = replyChan
+				txClient.Mu.Unlock()
 
 				var txErr error
 				var txSuccess bool
+				var txCompleted bool
 
-				// Clean up after transaction completes
-				defer func() {
+				// Submit transaction in a goroutine to allow concurrent submissions
+				submitWg := sync.WaitGroup{}
+				submitWg.Add(1)
+				go func() {
+					defer submitWg.Done()
+
+					if isRead {
+						// Read-only request
+						txErr = SubmitReadOnlyToAllReplicas(clientServer, txClient, nodes, tx.name1, timestamp, f)
+						if txErr == nil {
+							txSuccess = true
+						}
+					} else {
+						// Write request: try primary first, then broadcast
+						success := false
+						for !success {
+							// Check if test duration expired
+							select {
+							case <-testCtx.Done():
+								return
+							default:
+							}
+
+							txClient.Mu.RLock()
+							cachedView := txClient.CurrentView
+							txClient.Mu.RUnlock()
+
+							primaryIndex := int(cachedView) % len(nodes)
+							primaryAddr := nodes[primaryIndex]
+
+							pbftClient, err := GetGlobalClient(primaryAddr)
+							if err == nil {
+								ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
+								err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
+								cancel()
+								if err == nil {
+									success = true
+									txSuccess = true
+								} else {
+									// Primary failed, broadcast to all
+									for _, nodeAddr := range nodes {
+										select {
+										case <-testCtx.Done():
+											return
+										default:
+										}
+										pbftClient, err := GetGlobalClient(nodeAddr)
+										if err != nil {
+											continue
+										}
+										ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
+										err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
+										cancel()
+										if err == nil {
+											success = true
+											txSuccess = true
+											break
+										}
+									}
+									if !success {
+										txErr = fmt.Errorf("failed to submit transaction to any node")
+									}
+								}
+							} else {
+								// Couldn't get primary connection, broadcast to all
+								for _, nodeAddr := range nodes {
+									select {
+									case <-testCtx.Done():
+										return
+									default:
+									}
+									pbftClient, err := GetGlobalClient(nodeAddr)
+									if err != nil {
+										continue
+									}
+									ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
+									err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
+									cancel()
+									if err == nil {
+										success = true
+										txSuccess = true
+										break
+									}
+								}
+								if !success {
+									txErr = fmt.Errorf("failed to connect to any node")
+								}
+							}
+						}
+					}
+
+					// Check if transaction completed within test duration
 					txEndTime := time.Now()
+					if txEndTime.Before(startTime.Add(testDuration)) {
+						txCompleted = true
+					}
+
 					latency := txEndTime.Sub(txStartTime)
 
 					// Update metrics
 					metricsMu.Lock()
 					totalTransactions++
 					if txErr == nil && txSuccess {
+						if txCompleted {
+							completedRequests++
+							latencies = append(latencies, latency)
+						}
 						successfulTransactions++
-						latencies = append(latencies, latency)
 					} else {
 						failedTransactions++
 					}
@@ -614,94 +850,28 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 					close(replyChan)
 					replyMu.Unlock()
 
-					client.Mu.Lock()
-					delete(client.PendingRequests, timestamp)
-					client.Mu.Unlock()
+					txClient.Mu.Lock()
+					delete(txClient.PendingRequests, timestamp)
+					txClient.Mu.Unlock()
 				}()
 
-				if isRead {
-					// Read-only request
-					txErr = SubmitReadOnlyToAllReplicas(clientServer, client, nodes, tx.name1, timestamp, f)
-					if txErr == nil {
-						txSuccess = true
-					} else {
-						log.Printf("Read-only request failed for client %s: %v", clientId, txErr)
-					}
-				} else {
-					// Write request: try primary first, then broadcast
-					success := false
-					for !success {
-						client.Mu.RLock()
-						cachedView := client.CurrentView
-						client.Mu.RUnlock()
-
-						primaryIndex := int(cachedView) % len(nodes)
-						primaryAddr := nodes[primaryIndex]
-
-						conn, err := utils.Connect(primaryAddr)
-						if err == nil {
-							pbftClient := proto.NewPbftClient(conn)
-							ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-							err = SubmitTransaction(ctx, clientServer, client, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
-							conn.Close()
-							cancel()
-							if err == nil {
-								success = true
-								txSuccess = true
-							} else {
-								// Primary failed, broadcast to all
-								for _, nodeAddr := range nodes {
-									conn, err := utils.Connect(nodeAddr)
-									if err != nil {
-										continue
-									}
-									pbftClient := proto.NewPbftClient(conn)
-									ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-									err = SubmitTransaction(ctx, clientServer, client, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
-									conn.Close()
-									cancel()
-									if err == nil {
-										success = true
-										txSuccess = true
-										break
-									}
-								}
-								if !success {
-									txErr = fmt.Errorf("failed to submit transaction to any node")
-								}
-							}
-						} else {
-							// Couldn't connect to primary, broadcast to all
-							for _, nodeAddr := range nodes {
-								conn, err := utils.Connect(nodeAddr)
-								if err != nil {
-									continue
-								}
-								pbftClient := proto.NewPbftClient(conn)
-								ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
-								err = SubmitTransaction(ctx, clientServer, client, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
-								conn.Close()
-								cancel()
-								if err == nil {
-									success = true
-									txSuccess = true
-									break
-								}
-							}
-							if !success {
-								txErr = fmt.Errorf("failed to connect to any node")
-							}
-						}
-					}
-				}
+				// Don't wait for completion - continue submitting
+				// This allows maximum throughput
 			}
-		})
+		}(clientId, client)
 	}
-	wg.Wait()
 
-	// Calculate and display metrics
+	// Wait for test duration to expire
+	<-testCtx.Done()
 	endTime := time.Now()
 	totalDuration := endTime.Sub(startTime)
+	log.Printf("Test duration expired. Waiting for in-flight transactions to complete...")
+
+	// Give some time for in-flight transactions to complete
+	time.Sleep(5 * time.Second)
+
+	// Wait for all goroutines to finish
+	wg.Wait()
 
 	metricsMu.Lock()
 	defer metricsMu.Unlock()
@@ -719,31 +889,38 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 	// Calculate throughput (transactions per second)
 	var throughput float64
 	if totalDuration.Seconds() > 0 {
-		throughput = float64(successfulTransactions) / totalDuration.Seconds()
+		throughput = float64(completedRequests) / totalDuration.Seconds()
 	}
 
 	// Display metrics
-	fmt.Println("\n" + strings.Repeat("=", 80))
+	fmt.Println("\n" + strings.Repeat("=", 60))
 	fmt.Println("BENCHMARK RESULTS")
-	fmt.Println(strings.Repeat("=", 80))
+	fmt.Println(strings.Repeat("=", 60))
+	fmt.Printf("Test Duration:          %v\n", testDuration)
+	fmt.Printf("Completed Requests:     %d\n", completedRequests)
+	fmt.Printf("Total Submitted:        %d\n", totalTransactions)
 	if len(latencies) > 0 {
 		fmt.Printf("Average Latency:        %v\n", avgLatency)
 	} else {
 		fmt.Printf("Average Latency:        N/A (no successful transactions)\n")
 	}
-	fmt.Printf("Average Throughput:     %.2f transactions/second\n", throughput)
-	fmt.Println(strings.Repeat("=", 80))
+	fmt.Printf("Throughput:             %.2f requests/second\n", throughput)
+	fmt.Println(strings.Repeat("=", 60))
 }
 
 func main() {
 	csvPath := flag.String("csv", "data/load.csv", "Path to the CSV file containing transactions")
 	clientPort := flag.Int("port", 50058, "Base port for client listener")
+	durationSeconds := flag.Int("duration", 60, "Test duration in seconds")
 	flag.Parse()
+
+	testDuration := time.Duration(*durationSeconds) * time.Second
+	log.Printf("Test duration set to: %v", testDuration)
 
 	atomic.StoreInt64(&timestampCounter, time.Now().UnixNano())
 
-	// Generate client IDs: C1 to C10000
-	numClients := 10000
+	// Generate client IDs: C1 to C10
+	numClients := 10
 	allClientIDs := make([]string, numClients)
 	for i := 1; i <= numClients; i++ {
 		allClientIDs[i-1] = fmt.Sprintf("C%d", i)
@@ -763,7 +940,7 @@ func main() {
 			log.Fatalf("Failed to load private key %s: %v. Please generate keys first using generate_keys.sh", id, err)
 		}
 		clientKeys[id] = privKey
-		if (len(clientKeys) % 1000) == 0 {
+		if (len(clientKeys) % 10) == 0 {
 			log.Printf("Loaded keys for %d clients...", len(clientKeys))
 		}
 	}
@@ -799,6 +976,12 @@ func main() {
 	}
 	log.Printf("Created %d client instances", numClients)
 
+	// Initialize global connections to all nodes
+	if err := InitializeGlobalConnections(nodes); err != nil {
+		log.Fatalf("Failed to initialize global connections: %v", err)
+	}
+	defer CloseGlobalConnections()
+
 	// Start client server
 	go startServer(clientServer)
 
@@ -814,5 +997,5 @@ func main() {
 	}
 
 	// Process transactions
-	processTransactions(*csvPath, clientServer, nodes)
+	processTransactions(*csvPath, clientServer, nodes, testDuration)
 }
