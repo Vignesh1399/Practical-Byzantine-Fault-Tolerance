@@ -317,7 +317,19 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	s.DebugNewView = append(s.DebugNewView, fmt.Sprintf("NewView from %s for (v=%d)", request.ReplicaId, request.View))
+	new_view_string := fmt.Sprintf("NewView from %s for (v=%d), view change requests: %d", request.ReplicaId, request.View, len(request.ViewChangeRequests))
+	for _, viewChangeRequest := range request.ViewChangeRequests {
+		new_view_string += fmt.Sprintf("ViewChangeRequest from %s for (v=%d)\n", viewChangeRequest.ReplicaId, viewChangeRequest.View)
+		for _, proof := range viewChangeRequest.PreparedProofs {
+			new_view_string += fmt.Sprintf("PrePrepare for client %s for view %d and sequence number %d\n", proof.PrePrepare.Request.ClientId, proof.PrePrepare.View, proof.PrePrepare.SequenceNumber)
+			prepare_requests := proof.PrepareCert.PrepareRequests
+			for _, prepare_request := range prepare_requests {
+				new_view_string += fmt.Sprintf("Prepare for view %d and sequence number %d from replica %s\n", prepare_request.View, prepare_request.SequenceNumber, prepare_request.ReplicaId)
+			}
+		}
+	}
+	s.DebugNewView = append(s.DebugNewView, new_view_string)
+
 	s.DebugLog = append(s.DebugLog, fmt.Sprintf("NewView from %s for (v=%d)", request.ReplicaId, request.View))
 	log.Printf("[Node %s] NEW-VIEW Stopping new view timer", s.NodeId)
 	s.stopNewViewTimer()
