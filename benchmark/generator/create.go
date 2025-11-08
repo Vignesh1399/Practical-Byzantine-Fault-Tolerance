@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/csv"
 	"flag"
-	"fmt"
 	"log"
 	"math/rand"
 	"os"
@@ -58,10 +57,10 @@ func main() {
 
 	log.Printf("Generating %d total names...", *totalNames)
 	for i := 1; i <= *hotspotSize; i++ {
-		hotNames = append(hotNames, fmt.Sprintf("C%d", i))
+		hotNames = append(hotNames, string(rune('A'+i-1)))
 	}
 	for i := *hotspotSize + 1; i <= *totalNames; i++ {
-		coldNames = append(coldNames, fmt.Sprintf("C%d", i))
+		coldNames = append(coldNames, string(rune('A'+i-1)))
 	}
 
 	var selectedMix []txWeight
@@ -76,8 +75,8 @@ func main() {
 		log.Fatalf("Unknown mix type: %s. Use 'uniform' or 'read-heavy'.", *mixType)
 	}
 
-	log.Printf("Data Contention: %d%% of transactions will access %d hot names (C1 to C%d).", *hotPercent, len(hotNames), *hotspotSize)
-	log.Printf(" %d%% will access %d cold names (C%d to C%d).", 100-*hotPercent, len(coldNames), *hotspotSize+1, *totalNames)
+	log.Printf("Data Contention: %d%% of transactions will access %d hot names (%s to %s).", *hotPercent, len(hotNames), hotNames[0], hotNames[len(hotNames)-1])
+	log.Printf(" %d%% will access %d cold names (%s to %s).", 100-*hotPercent, len(coldNames), coldNames[0], coldNames[len(coldNames)-1])
 
 	file, err := os.Create(*outputFile)
 	if err != nil {

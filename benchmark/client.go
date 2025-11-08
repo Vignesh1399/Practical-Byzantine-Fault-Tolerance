@@ -664,7 +664,7 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 	log.Printf("Loaded %d transaction templates from CSV", len(allTxs))
 
 	// Start a goroutine for each client to continuously submit transactions
-	for _, clientId := range []string{"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"} {
+	for _, clientId := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"} {
 		clientServer.Mu.RLock()
 		client, ok := clientServer.Clients[clientId]
 		clientServer.Mu.RUnlock()
@@ -919,11 +919,11 @@ func main() {
 
 	atomic.StoreInt64(&timestampCounter, time.Now().UnixNano())
 
-	// Generate client IDs: C1 to C10
+	// Generate client IDs: A to J
 	numClients := 10
 	allClientIDs := make([]string, numClients)
 	for i := 1; i <= numClients; i++ {
-		allClientIDs[i-1] = fmt.Sprintf("C%d", i)
+		allClientIDs[i-1] = string(rune('A' + i - 1))
 	}
 
 	nodes := []string{"localhost:50051", "localhost:50052", "localhost:50053", "localhost:50054", "localhost:50055", "localhost:50056", "localhost:50057"}
