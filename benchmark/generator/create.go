@@ -42,7 +42,7 @@ var (
 )
 
 func main() {
-	totalTx := flag.Int("total", 10000, "Total number of transactions to generate.")
+	totalTx := flag.Int("total", 1000, "Total number of transactions to generate.")
 	mixType := flag.String("mix", "uniform", "Transaction mix: 'uniform' or 'read-heavy'.")
 	outputFile := flag.String("o", "data/load.csv", "Output CSV file name.")
 	hotPercent := flag.Int("hotPercent", 90, "Percentage (0-100) of transactions to target the 'hot' set.")
