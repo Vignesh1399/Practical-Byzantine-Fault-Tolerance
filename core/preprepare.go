@@ -47,6 +47,16 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	myNodeId := s.NodeId
 	s.Mu.RUnlock()
 
+	// Check if sequence number is within acceptable window (k = 60)
+	s.ExecMu.Lock()
+	const k = 60
+	lastExecSeq := s.LastExecSeq
+	if request.SequenceNumber > k+lastExecSeq {
+		log.Printf("[Node: %s] Rejecting PrePrepare: sequence number %d exceeds limit (k=%d, LastExecSeq=%d, max=%d)", s.NodeId, request.SequenceNumber, k, lastExecSeq, k+lastExecSeq)
+		s.ExecMu.Unlock()
+		return nil, fmt.Errorf("[Node: %s] sequence number %d exceeds limit (k=%d, LastExecSeq=%d)", s.NodeId, request.SequenceNumber, k, lastExecSeq)
+	}
+
 	primaryNode := peers[int(currentView)%len(peers)]
 	primaryPubKey, ok := s.PublicKeys[primaryNode]
 	if !ok {
