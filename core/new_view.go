@@ -317,7 +317,7 @@ func (s *PbftServer) sendNewViewToPeer(peer string, msg *proto.NewViewRequest) {
 func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest) (*emptypb.Empty, error) {
 	// Add to debug log
 	s.Mu.Lock()
-	new_view_string := fmt.Sprintf("NewView from %s for (v=%d), view change requests: %d", request.ReplicaId, request.View, len(request.ViewChangeRequests))
+	new_view_string := fmt.Sprintf("NewView from %s for (v=%d), view change requests: %d\n", request.ReplicaId, request.View, len(request.ViewChangeRequests))
 	for _, viewChangeRequest := range request.ViewChangeRequests {
 		new_view_string += fmt.Sprintf("ViewChangeRequest from %s for (v=%d)\n", viewChangeRequest.ReplicaId, viewChangeRequest.View)
 		for _, proof := range viewChangeRequest.PreparedProofs {
