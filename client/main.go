@@ -890,10 +890,10 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for _, transactions := range transactionSets {
-		fmt.Printf("Press 'y' to process Set %s, or 'n' to exit: ", transactions.id)
+		fmt.Printf("Press 'y' to process Set %s, 's' to skip, or 'n' to exit: ", transactions.id)
 		scanner.Scan()
-		input := scanner.Text()
-		if strings.ToLower(input) == "y" {
+		input := strings.ToLower(strings.TrimSpace(scanner.Text()))
+		if input == "y" {
 			configureNodes(transactions.nodes)
 			// Configure attacks before processing the set
 			configureAttacks(transactions.byzantine, transactions.attacks, nodes)
@@ -908,9 +908,17 @@ func main() {
 			examineNodes(nodes, stopChan)
 
 			utils.CallResetState(nodes)
-		} else {
+		} else if input == "s" || input == "" {
+			// Skip this set
+			log.Printf("Skipping Set %s...", transactions.id)
+			continue
+		} else if input == "n" {
 			log.Println("Exiting...")
 			return
+		} else {
+			// Invalid input, skip set
+			log.Printf("Invalid input '%s'. Skipping Set %s...", input, transactions.id)
+			continue
 		}
 	}
 }
