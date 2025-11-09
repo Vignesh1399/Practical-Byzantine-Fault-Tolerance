@@ -52,9 +52,9 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 	const k = 60
 	lastExecSeq := s.LastExecSeq
 	if request.SequenceNumber > k+lastExecSeq {
-		log.Printf("[Node: %s] Rejecting PrePrepare: sequence number %d exceeds limit (k=%d, LastExecSeq=%d, max=%d)", s.NodeId, request.SequenceNumber, k, lastExecSeq, k+lastExecSeq)
+		log.Printf("[Node: %s] Rejecting PrePrepare: sequence number %d exceeds limit (k=%d, LastExecSeq=%d, max=%d)", myNodeId, request.SequenceNumber, k, lastExecSeq, k+lastExecSeq)
 		s.ExecMu.Unlock()
-		return nil, fmt.Errorf("[Node: %s] sequence number %d exceeds limit (k=%d, LastExecSeq=%d)", s.NodeId, request.SequenceNumber, k, lastExecSeq)
+		return nil, fmt.Errorf("[Node: %s] sequence number %d exceeds limit (k=%d, LastExecSeq=%d)", myNodeId, request.SequenceNumber, k, lastExecSeq)
 	}
 
 	primaryNode := peers[int(currentView)%len(peers)]
