@@ -98,7 +98,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 		return nil, fmt.Errorf("entry state %s is less than Prepared for Commit", entry.State)
 	}
 
-	// SIMPLIFIED: Collect vote (ignore duplicates silently)
+	// Collect vote (ignore duplicates silently)
 	collector := s.getOrCreateCommitCollector(n)
 	collector.mu.Lock()
 	if _, exists := collector.commitVotes[request.ReplicaId]; !exists {
@@ -108,7 +108,7 @@ func (s *PbftServer) Commit(ctx context.Context, request *proto.CommitRequest) (
 	totalVotes := len(collector.commitVotes)
 	collector.mu.Unlock()
 
-	// SIMPLIFIED: Check quorum and broadcast certificate (always broadcast if quorum reached)
+	// Check quorum and broadcast certificate (always broadcast if quorum reached)
 	requiredVotes := len(peers) - f
 	if totalVotes >= requiredVotes {
 		// Always create and broadcast certificate when quorum is reached
@@ -241,7 +241,7 @@ func (s *PbftServer) BroadcastCommitCert(ctx context.Context, cert *proto.Commit
 
 	log.Printf("[Node %s] Commit Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
-	// SIMPLIFIED: Trigger execution (timer will be stopped after execution)
+	// Trigger execution (timer will be stopped after execution)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()
@@ -351,7 +351,7 @@ func (s *PbftServer) BroadcastFastCommit(ctx context.Context, prepareCert *proto
 
 	log.Printf("[Node %s] Fast Commit OK (v=%d, n=%d) - using PrepareCertificate with %d votes", myNodeId, v, n, len(prepareCert.PrepareRequests))
 
-	// SIMPLIFIED: Trigger execution (fast commit skips normal Commit phase)
+	// Trigger execution (fast commit skips normal Commit phase)
 	s.ExecMu.Lock()
 	s.tryExecutePending()
 	s.ExecMu.Unlock()

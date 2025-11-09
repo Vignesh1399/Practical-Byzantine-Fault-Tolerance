@@ -71,7 +71,7 @@ func (s *PbftServer) Prepare(ctx context.Context, request *proto.PrepareRequest)
 		return nil, fmt.Errorf("entry state %s is less than PrePrepared for Prepare", entry.State)
 	}
 
-	// SIMPLIFIED: Collect vote (ignore duplicates silently)
+	// Collect vote (ignore duplicates silently)
 	collector := s.getOrCreatePrepareCollector(n)
 	collector.mu.Lock()
 	firstVote := len(collector.prepareVotes) == 0
@@ -262,7 +262,7 @@ func (s *PbftServer) BroadcastPrepareCert(ctx context.Context, cert *proto.Prepa
 
 	log.Printf("[Node %s] Prepare Certificate OK (v=%d, n=%d)", myNodeId, v, n)
 
-	// SIMPLIFIED: Always send Commit vote
+	// Always send Commit vote
 	commitMessage := &proto.CommitRequest{
 		View:           v,
 		SequenceNumber: n,

@@ -432,7 +432,7 @@ func (s *PbftServer) NewView(ctx context.Context, request *proto.NewViewRequest)
 	// Now process reproposals - state is already set and SequenceNumber is updated
 	collectorAddr := peers[int(v)%len(peers)]
 
-	// SIMPLIFIED: Update/create entries for reproposals (don't delete to avoid race with incoming certs)
+	// Update/create entries for reproposals (don't delete to avoid race with incoming certs)
 	for _, pp := range request.ReproposalSet {
 		if !utils.VerifyPrePrepare(pp, primaryPubKey) {
 			log.Printf("[Node %s] Invalid PrePrepare signature in NewView for n=%d", myNodeId, pp.SequenceNumber)

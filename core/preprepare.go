@@ -127,7 +127,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		return &emptypb.Empty{}, nil
 	}
 
-	// SIMPLIFIED: Always send Prepare vote
+	// Always send Prepare vote
 	prepareMessage := &proto.PrepareRequest{
 		View:           request.View,
 		SequenceNumber: request.SequenceNumber,
