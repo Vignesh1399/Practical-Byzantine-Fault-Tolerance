@@ -5,10 +5,10 @@
 BENCHMARK RESULTS
 ============================================================
 Test Duration:          10s
-Completed Requests:     222
-Total Submitted:        258
-Average Latency:        4.611901266s
-Throughput:             22.18 requests/second
+Completed Requests:     525
+Total Submitted:        587
+Average Latency:        150.638861ms
+Throughput:             52.47 requests/second
 ============================================================
 ```
 ### Write-Heavy, HotSpotPercentage 90%, HotSpotSize 4, Clients 10
@@ -17,9 +17,9 @@ Throughput:             22.18 requests/second
 BENCHMARK RESULTS
 ============================================================
 Test Duration:          10s
-Completed Requests:     240
-Total Submitted:        246
-Average Latency:        4.486804987s
-Throughput:             23.99 requests/second
+Completed Requests:     507
+Total Submitted:        530
+Average Latency:        194.407951ms
+Throughput:             50.67 requests/second
 ============================================================
 ```
