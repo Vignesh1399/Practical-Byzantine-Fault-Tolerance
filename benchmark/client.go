@@ -663,7 +663,22 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 	log.Printf("Starting benchmark test for %v...", testDuration)
 	log.Printf("Loaded %d transaction templates from CSV", len(allTxs))
 
+	// Group transactions by client ID (like in client/main.go)
+	clientTxs := make(map[string][]BenchmarkTransaction)
+	for _, tx := range allTxs {
+		// Use tx.name1 as the client ID for the transaction
+		txClientId := tx.name1
+		if txClientId == "" || txClientId == "SYSTEM" {
+			// Skip transactions without a valid client ID
+			continue
+		}
+		clientTxs[txClientId] = append(clientTxs[txClientId], tx)
+	}
+
+	log.Printf("Grouped transactions: %d clients have transactions", len(clientTxs))
+
 	// Start a goroutine for each client to continuously submit transactions
+	// Each client only processes transactions that belong to it
 	for _, clientId := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"} {
 		clientServer.Mu.RLock()
 		client, ok := clientServer.Clients[clientId]
@@ -673,8 +688,15 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 			continue
 		}
 
+		// Get transactions for this client
+		clientTransactions, hasTxs := clientTxs[clientId]
+		if !hasTxs || len(clientTransactions) == 0 {
+			// This client has no transactions, skip it
+			continue
+		}
+
 		wg.Add(1)
-		go func(cid string, cl *ClientInstance) {
+		go func(cid string, cl *ClientInstance, txs []BenchmarkTransaction) {
 			defer wg.Done()
 			txIndex := 0
 			for {
@@ -685,26 +707,13 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 				default:
 				}
 
-				// Cycle through transactions
-				tx := allTxs[txIndex%len(allTxs)]
+				// Cycle through this client's transactions only
+				tx := txs[txIndex%len(txs)]
 				txIndex++
 
-				// Use the client ID from the transaction or fallback to current client
-				txClientId := tx.name1
-				if txClientId == "" || txClientId == "SYSTEM" {
-					txClientId = cid
-				}
-
-				// Check if we have a client instance for this transaction's client ID
-				clientServer.Mu.RLock()
-				txClient, hasClient := clientServer.Clients[txClientId]
-				clientServer.Mu.RUnlock()
-
-				if !hasClient {
-					// Use the current client if transaction's client doesn't exist
-					txClient = cl
-					txClientId = cl.Id
-				}
+				// Use this client for the transaction
+				txClientId := cid
+				txClient := cl
 
 				txStartTime := time.Now()
 				timestamp := getUniqueTimestamp()
@@ -730,74 +739,65 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 				var txSuccess bool
 				var txCompleted bool
 
-				// Submit transaction in a goroutine to allow concurrent submissions
-				submitWg := sync.WaitGroup{}
-				submitWg.Add(1)
-				go func() {
-					defer submitWg.Done()
-
-					if isRead {
-						// Read-only request
-						txErr = SubmitReadOnlyToAllReplicas(clientServer, txClient, nodes, tx.name1, timestamp, f)
-						if txErr == nil {
-							txSuccess = true
+				// Submit transaction and wait for it to complete (closed-loop client)
+				// Each client waits for the response to its previous request before sending the next one
+				if isRead {
+					// Read-only request
+					txErr = SubmitReadOnlyToAllReplicas(clientServer, txClient, nodes, tx.name1, timestamp, f)
+					if txErr == nil {
+						txSuccess = true
+					}
+				} else {
+					// Write request: try primary first, then broadcast
+					success := false
+					for !success {
+						// Check if test duration expired
+						select {
+						case <-testCtx.Done():
+							// Clean up and return
+							replyMu.Lock()
+							delete(replyChannels, timestamp)
+							delete(replies, timestamp)
+							delete(replyMessages, timestamp)
+							close(replyChan)
+							replyMu.Unlock()
+							txClient.Mu.Lock()
+							delete(txClient.PendingRequests, timestamp)
+							txClient.Mu.Unlock()
+							return
+						default:
 						}
-					} else {
-						// Write request: try primary first, then broadcast
-						success := false
-						for !success {
-							// Check if test duration expired
-							select {
-							case <-testCtx.Done():
-								return
-							default:
-							}
 
-							txClient.Mu.RLock()
-							cachedView := txClient.CurrentView
-							txClient.Mu.RUnlock()
+						txClient.Mu.RLock()
+						cachedView := txClient.CurrentView
+						txClient.Mu.RUnlock()
 
-							primaryIndex := int(cachedView) % len(nodes)
-							primaryAddr := nodes[primaryIndex]
+						primaryIndex := int(cachedView) % len(nodes)
+						primaryAddr := nodes[primaryIndex]
 
-							pbftClient, err := GetGlobalClient(primaryAddr)
+						pbftClient, err := GetGlobalClient(primaryAddr)
+						if err == nil {
+							ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
+							err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
+							cancel()
 							if err == nil {
-								ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
-								err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
-								cancel()
-								if err == nil {
-									success = true
-									txSuccess = true
-								} else {
-									// Primary failed, broadcast to all
-									for _, nodeAddr := range nodes {
-										select {
-										case <-testCtx.Done():
-											return
-										default:
-										}
-										pbftClient, err := GetGlobalClient(nodeAddr)
-										if err != nil {
-											continue
-										}
-										ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
-										err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
-										cancel()
-										if err == nil {
-											success = true
-											txSuccess = true
-											break
-										}
-									}
-									if !success {
-										txErr = fmt.Errorf("failed to submit transaction to any node")
-									}
-								}
+								success = true
+								txSuccess = true
 							} else {
-								// Couldn't get primary connection, broadcast to all
+								// Primary failed, broadcast to all
 								for _, nodeAddr := range nodes {
 									select {
 									case <-testCtx.Done():
+										// Clean up and return
+										replyMu.Lock()
+										delete(replyChannels, timestamp)
+										delete(replies, timestamp)
+										delete(replyMessages, timestamp)
+										close(replyChan)
+										replyMu.Unlock()
+										txClient.Mu.Lock()
+										delete(txClient.PendingRequests, timestamp)
+										txClient.Mu.Unlock()
 										return
 									default:
 									}
@@ -815,50 +815,86 @@ func processTransactions(csvPath string, clientServer *ClientServer, nodes []str
 									}
 								}
 								if !success {
-									txErr = fmt.Errorf("failed to connect to any node")
+									txErr = fmt.Errorf("failed to submit transaction to any node")
+									break
 								}
+							}
+						} else {
+							// Couldn't get primary connection, broadcast to all
+							for _, nodeAddr := range nodes {
+								select {
+								case <-testCtx.Done():
+									// Clean up and return
+									replyMu.Lock()
+									delete(replyChannels, timestamp)
+									delete(replies, timestamp)
+									delete(replyMessages, timestamp)
+									close(replyChan)
+									replyMu.Unlock()
+									txClient.Mu.Lock()
+									delete(txClient.PendingRequests, timestamp)
+									txClient.Mu.Unlock()
+									return
+								default:
+								}
+								pbftClient, err := GetGlobalClient(nodeAddr)
+								if err != nil {
+									continue
+								}
+								ctx, cancel := context.WithTimeout(context.Background(), txClient.Timeout)
+								err = SubmitTransaction(ctx, clientServer, txClient, pbftClient, protoTx, timestamp, f, false, replyChan, replies, replyMessages, &replyMu)
+								cancel()
+								if err == nil {
+									success = true
+									txSuccess = true
+									break
+								}
+							}
+							if !success {
+								txErr = fmt.Errorf("failed to connect to any node")
+								break
 							}
 						}
 					}
+				}
 
-					// Check if transaction completed within test duration
-					txEndTime := time.Now()
-					if txEndTime.Before(startTime.Add(testDuration)) {
-						txCompleted = true
+				// Check if transaction completed within test duration
+				txEndTime := time.Now()
+				if txEndTime.Before(startTime.Add(testDuration)) {
+					txCompleted = true
+				}
+
+				latency := txEndTime.Sub(txStartTime)
+
+				// Update metrics
+				metricsMu.Lock()
+				totalTransactions++
+				if txErr == nil && txSuccess {
+					if txCompleted {
+						completedRequests++
+						latencies = append(latencies, latency)
 					}
+					successfulTransactions++
+				} else {
+					failedTransactions++
+				}
+				metricsMu.Unlock()
 
-					latency := txEndTime.Sub(txStartTime)
+				// Clean up after transaction completes
+				replyMu.Lock()
+				delete(replyChannels, timestamp)
+				delete(replies, timestamp)
+				delete(replyMessages, timestamp)
+				close(replyChan)
+				replyMu.Unlock()
 
-					// Update metrics
-					metricsMu.Lock()
-					totalTransactions++
-					if txErr == nil && txSuccess {
-						if txCompleted {
-							completedRequests++
-							latencies = append(latencies, latency)
-						}
-						successfulTransactions++
-					} else {
-						failedTransactions++
-					}
-					metricsMu.Unlock()
+				txClient.Mu.Lock()
+				delete(txClient.PendingRequests, timestamp)
+				txClient.Mu.Unlock()
 
-					replyMu.Lock()
-					delete(replyChannels, timestamp)
-					delete(replies, timestamp)
-					delete(replyMessages, timestamp)
-					close(replyChan)
-					replyMu.Unlock()
-
-					txClient.Mu.Lock()
-					delete(txClient.PendingRequests, timestamp)
-					txClient.Mu.Unlock()
-				}()
-
-				// Don't wait for completion - continue submitting
-				// This allows maximum throughput
+				// Transaction completed - continue to next transaction (closed-loop)
 			}
-		}(clientId, client)
+		}(clientId, client, clientTransactions)
 	}
 
 	// Wait for test duration to expire
@@ -998,4 +1034,7 @@ func main() {
 
 	// Process transactions
 	processTransactions(*csvPath, clientServer, nodes, testDuration)
+
+	// printdb
+	utils.CallPrintDB(nodes)
 }
