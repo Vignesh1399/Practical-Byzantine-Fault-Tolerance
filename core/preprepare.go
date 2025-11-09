@@ -56,6 +56,7 @@ func (s *PbftServer) PrePrepare(ctx context.Context, request *proto.PrePrepareRe
 		s.ExecMu.Unlock()
 		return nil, fmt.Errorf("[Node: %s] sequence number %d exceeds limit (k=%d, LastExecSeq=%d)", myNodeId, request.SequenceNumber, k, lastExecSeq)
 	}
+	s.ExecMu.Unlock()
 
 	primaryNode := peers[int(currentView)%len(peers)]
 	primaryPubKey, ok := s.PublicKeys[primaryNode]
